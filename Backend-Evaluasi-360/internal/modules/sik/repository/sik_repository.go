@@ -22,7 +22,10 @@ type GormSIKRepository struct {
 }
 
 func NewGormSIKRepository(db *gorm.DB) *GormSIKRepository {
-	_ = db.AutoMigrate(&domain.RefSatuanKerja{}, &domain.RefUnitKerja{}, &domain.RefSubUnitKerja{}, &pegawaidomain.SIKSyncHistoryItem{})
+	_ = db.AutoMigrate(&domain.RefSatuanKerja{})
+	_ = db.AutoMigrate(&domain.RefUnitKerja{})
+	_ = db.AutoMigrate(&domain.RefSubUnitKerja{})
+	_ = db.AutoMigrate(&pegawaidomain.SIKSyncHistoryItem{})
 	repo := &GormSIKRepository{db: db}
 	repo.seedDefaultSatkerIfEmpty()
 	return repo
