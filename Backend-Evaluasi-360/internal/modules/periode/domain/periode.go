@@ -146,6 +146,33 @@ type CreatePeriodeRequest struct {
 	Status      string `json:"status"`
 }
 
+type ScheduleRule struct {
+	ID                  string    `json:"id" gorm:"primaryKey;type:varchar(50)"`
+	AutoScheduleEnabled bool      `json:"autoScheduleEnabled" gorm:"not null;default:true"`
+	DelayDaysAfterLms   int       `json:"delayDaysAfterLms" gorm:"not null;default:90"`
+	PrepDays            int       `json:"prepDays" gorm:"not null;default:7"`
+	DurationDays        int       `json:"durationDays" gorm:"not null;default:21"`
+	MinRekanThreshold   int       `json:"minRekanThreshold" gorm:"not null;default:2"`
+	Reminders           string    `json:"-" gorm:"type:varchar(100);not null;default:'H-7,H-3,H-1'"`
+	RemindersList       []string  `json:"reminders" gorm:"-"`
+	Channel             string    `json:"channel" gorm:"type:varchar(20);not null;default:'both'"`
+	UpdatedAt           time.Time `json:"updatedAt" gorm:"autoUpdateTime"`
+}
+
+func (ScheduleRule) TableName() string {
+	return "periode_schedule_rules"
+}
+
+type UpdateScheduleRuleRequest struct {
+	AutoScheduleEnabled bool     `json:"autoScheduleEnabled"`
+	DelayDaysAfterLms   int      `json:"delayDaysAfterLms"`
+	PrepDays            int      `json:"prepDays"`
+	DurationDays        int      `json:"durationDays"`
+	MinRekanThreshold   int      `json:"minRekanThreshold"`
+	Reminders           []string `json:"reminders"`
+	Channel             string   `json:"channel"`
+}
+
 type PeriodeRepository interface {
 	ListPeriode(ctx context.Context) ([]PeriodeItemResponse, error)
 	GetPeriode(ctx context.Context, id string) (*PeriodeItemResponse, error)
@@ -156,6 +183,8 @@ type PeriodeRepository interface {
 	BatalkanPenugasan(ctx context.Context, penugasanID string, alasan string) error
 	KirimPengingat(ctx context.Context, penugasanID string, kanal string) error
 	ListPenilaianTertunda(ctx context.Context) ([]PenilaianTertundaItemResponse, error)
+	GetScheduleRules(ctx context.Context) (*ScheduleRule, error)
+	UpdateScheduleRules(ctx context.Context, req *UpdateScheduleRuleRequest) (*ScheduleRule, error)
 }
 
 type PeriodeUsecase interface {
@@ -168,5 +197,7 @@ type PeriodeUsecase interface {
 	BatalkanPenugasan(ctx context.Context, penugasanID string, alasan string) error
 	KirimPengingat(ctx context.Context, penugasanID string, req *KirimPengingatRequest) error
 	GetPenilaianTertunda(ctx context.Context) ([]PenilaianTertundaItemResponse, error)
+	GetScheduleRules(ctx context.Context) (*ScheduleRule, error)
+	UpdateScheduleRules(ctx context.Context, req *UpdateScheduleRuleRequest) (*ScheduleRule, error)
 }
 

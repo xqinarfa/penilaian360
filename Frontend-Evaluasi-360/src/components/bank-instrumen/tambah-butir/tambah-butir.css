@@ -5,20 +5,19 @@
 /* Main Form Grid Layout */
 .tb-container {
   width: 100%;
-  max-width: 1240px;
-  margin: 0 auto;
+  max-width: 100%;
 }
 
 .tb-form-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 20px;
+  gap: 18px;
   align-items: start;
 }
 
-@media (min-width: 1200px) {
+@media (min-width: 1024px) {
   .tb-form-grid {
-    grid-template-columns: minmax(0, 1fr) 280px;
+    grid-template-columns: minmax(0, 1fr) 320px;
   }
 }
 
@@ -26,8 +25,8 @@
 .tb-card {
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  padding: 24px;
+  border-radius: 14px;
+  padding: 20px;
   box-shadow: 0 1px 2px rgba(11, 46, 89, 0.04), 0 1px 3px rgba(11, 46, 89, 0.06);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }

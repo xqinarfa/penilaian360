@@ -19,7 +19,82 @@ type GormPeriodeRepository struct {
 }
 
 func NewGormPeriodeRepository(db *gorm.DB) *GormPeriodeRepository {
+	_ = db.AutoMigrate(&domain.ScheduleRule{})
 	return &GormPeriodeRepository{db: db}
+}
+
+func (r *GormPeriodeRepository) GetScheduleRules(ctx context.Context) (*domain.ScheduleRule, error) {
+	var rule domain.ScheduleRule
+	err := r.db.WithContext(ctx).First(&rule, "id = ?", "default").Error
+	if err != nil {
+		rule = domain.ScheduleRule{
+			ID:                  "default",
+			AutoScheduleEnabled: true,
+			DelayDaysAfterLms:   90,
+			PrepDays:            7,
+			DurationDays:        21,
+			MinRekanThreshold:   2,
+			Reminders:           "H-7,H-3,H-1",
+			Channel:             "both",
+			UpdatedAt:           time.Now(),
+		}
+		_ = r.db.WithContext(ctx).Create(&rule).Error
+	}
+	if rule.Reminders != "" {
+		parts := strings.Split(rule.Reminders, ",")
+		clean := make([]string, 0, len(parts))
+		for _, p := range parts {
+			if t := strings.TrimSpace(p); t != "" {
+				clean = append(clean, t)
+			}
+		}
+		rule.RemindersList = clean
+	} else {
+		rule.RemindersList = []string{}
+	}
+	return &rule, nil
+}
+
+func (r *GormPeriodeRepository) UpdateScheduleRules(ctx context.Context, req *domain.UpdateScheduleRuleRequest) (*domain.ScheduleRule, error) {
+	delay := req.DelayDaysAfterLms
+	if delay <= 0 {
+		delay = 90
+	}
+	prep := req.PrepDays
+	if prep <= 0 {
+		prep = 7
+	}
+	duration := req.DurationDays
+	if duration <= 0 {
+		duration = 21
+	}
+	minRekan := req.MinRekanThreshold
+	if minRekan <= 0 {
+		minRekan = 2
+	}
+	channel := strings.TrimSpace(req.Channel)
+	if channel == "" {
+		channel = "both"
+	}
+	remStr := strings.Join(req.Reminders, ",")
+
+	rule := domain.ScheduleRule{
+		ID:                  "default",
+		AutoScheduleEnabled: req.AutoScheduleEnabled,
+		DelayDaysAfterLms:   delay,
+		PrepDays:            prep,
+		DurationDays:        duration,
+		MinRekanThreshold:   minRekan,
+		Reminders:           remStr,
+		RemindersList:       req.Reminders,
+		Channel:             channel,
+		UpdatedAt:           time.Now(),
+	}
+
+	if err := r.db.WithContext(ctx).Save(&rule).Error; err != nil {
+		return nil, err
+	}
+	return &rule, nil
 }
 
 func (r *GormPeriodeRepository) ListPeriode(ctx context.Context) ([]domain.PeriodeItemResponse, error) {

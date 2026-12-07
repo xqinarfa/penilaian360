@@ -93,8 +93,16 @@ export default function LoginPage() {
         <div className="login-form-side">
           {/* Header Brand */}
           <Link href="/" className="login-brand-header" title="Kembali ke Beranda">
-            <div className="login-brand-badge" aria-hidden="true">
-              <span>360°</span>
+            <div
+              className="login-brand-badge"
+              aria-hidden="true"
+              style={{ background: "#ffffff", border: "1px solid #e2e8f0", padding: 4 }}
+            >
+              <img
+                src="/assets/fb8f4abf05d878488d8ebc06ad9d8f0f6f6320c7.png"
+                alt="Logo Kemenhub"
+                style={{ width: "100%", height: "100%", objectFit: "contain" }}
+              />
             </div>
             <div className="login-brand-text">
               <div className="login-brand-title">Penilaian 360</div>

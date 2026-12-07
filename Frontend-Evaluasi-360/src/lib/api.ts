@@ -267,6 +267,8 @@ export interface CreatePegawaiPayload {
   email: string;
   phone?: string;
   role?: string;
+  statusPegawai?: string;
+  statusLabels?: string[];
   password?: string;
 }
 
@@ -278,6 +280,8 @@ export interface UpdatePegawaiPayload {
   email?: string;
   phone?: string;
   role?: string;
+  statusPegawai?: string;
+  statusLabels?: string[];
   password?: string;
   isActive?: boolean;
 }
@@ -613,6 +617,62 @@ export async function fetchPeriodeById(id: string): Promise<PeriodeEvaluasiItem>
   return json.data;
 }
 
+export interface ScheduleRulesData {
+  id?: string;
+  autoScheduleEnabled: boolean;
+  delayDaysAfterLms: number;
+  prepDays: number;
+  durationDays: number;
+  minRekanThreshold: number;
+  reminders: string[];
+  channel: "both" | "email" | "wa";
+  updatedAt?: string;
+}
+
+export async function fetchScheduleRules(): Promise<ScheduleRulesData> {
+  const res = await fetch(`${API_BASE_URL}/periode/schedule-rules`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeader(),
+    },
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(
+      errorBody.message || `Gagal memuat aturan penjadwalan: HTTP ${res.status}`
+    );
+  }
+
+  const json: ApiResponse<ScheduleRulesData> = await res.json();
+  return json.data;
+}
+
+export async function updateScheduleRules(
+  payload: ScheduleRulesData
+): Promise<ScheduleRulesData> {
+  const res = await fetch(`${API_BASE_URL}/periode/schedule-rules`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeader(),
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(
+      errorBody.message || `Gagal menyimpan aturan penjadwalan: HTTP ${res.status}`
+    );
+  }
+
+  const json: ApiResponse<ScheduleRulesData> = await res.json();
+  return json.data;
+}
+
 export async function createPeriode(payload: {
   nama: string;
   pelatihanId: string;
@@ -872,4 +932,466 @@ export async function duplicateInstrumen(payload: {
       errorBody.message || `Gagal menduplikasi instrumen: HTTP ${res.status}`
     );
   }
+}
+
+// ==========================================
+// SIK (SISTEM INFORMASI KEPEGAWAIAN) API
+// ==========================================
+
+export interface RefSatuanKerjaItem {
+  id: string;
+  kode: string;
+  nama: string;
+  singkatan?: string;
+  instansi_induk?: string;
+  total_unit: number;
+}
+
+export interface RefUnitKerjaItem {
+  id: string;
+  kode: string;
+  nama: string;
+  satuan_kerja_id: string;
+  satuan_kerja_nama: string;
+  eselon?: string;
+  lokasi?: string;
+  alamat?: string;
+  total_pegawai: number;
+  total_sub_unit_kerja?: number;
+}
+
+export interface RefSubUnitKerjaItem {
+  id: string;
+  kode: string;
+  nama: string;
+  unit_kerja_id: string;
+  unit_kerja_nama: string;
+  satuan_kerja_id?: string;
+  satuan_kerja_nama?: string;
+  deskripsi?: string;
+  total_pegawai?: number;
+}
+
+export interface SIKSyncInstansiResponse {
+  total_satuan_kerja: number;
+  total_unit_kerja: number;
+  inserted: number;
+  updated: number;
+  source: string;
+  synced_at: string;
+  message: string;
+  history_id?: string;
+}
+
+export interface SIKSyncPegawaiResponse {
+  total_pegawai: number;
+  total_inserted: number;
+  total_updated: number;
+  total_unchanged: number;
+  total_failed: number;
+  source: string;
+  synced_at: string;
+  message: string;
+  history_id?: string;
+}
+
+export async function fetchSIKSatuanKerja(query = ""): Promise<RefSatuanKerjaItem[]> {
+  const qs = query ? `?q=${encodeURIComponent(query)}` : "";
+  const res = await fetch(`${API_BASE_URL}/sik/satuan-kerja${qs}`, {
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+  });
+  if (!res.ok) throw new Error(`Gagal memuat satuan kerja: HTTP ${res.status}`);
+  const json: ApiResponse<RefSatuanKerjaItem[]> = await res.json();
+  return json.data || [];
+}
+
+export async function fetchSIKUnitKerja(satkerId = "", query = ""): Promise<RefUnitKerjaItem[]> {
+  const params = new URLSearchParams();
+  if (satkerId) params.set("satuan_kerja_id", satkerId);
+  if (query) params.set("q", query);
+  const qs = params.toString() ? `?${params.toString()}` : "";
+  const res = await fetch(`${API_BASE_URL}/sik/unit-kerja${qs}`, {
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+  });
+  if (!res.ok) throw new Error(`Gagal memuat unit kerja: HTTP ${res.status}`);
+  const json: ApiResponse<RefUnitKerjaItem[]> = await res.json();
+  return json.data || [];
+}
+
+export async function fetchSIKSubUnitKerja(
+  satkerId = "",
+  unitId = "",
+  query = ""
+): Promise<RefSubUnitKerjaItem[]> {
+  const params = new URLSearchParams();
+  if (satkerId) params.set("satuan_kerja_id", satkerId);
+  if (unitId) params.set("unit_kerja_id", unitId);
+  if (query) params.set("q", query);
+  const qs = params.toString() ? `?${params.toString()}` : "";
+  const res = await fetch(`${API_BASE_URL}/sik/sub-unit-kerja${qs}`, {
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+  });
+  if (!res.ok) throw new Error(`Gagal memuat sub unit kerja: HTTP ${res.status}`);
+  const json: ApiResponse<RefSubUnitKerjaItem[]> = await res.json();
+  return json.data || [];
+}
+
+export async function syncSIKInstansi(triggeredBy = "Administrator"): Promise<SIKSyncInstansiResponse> {
+  const res = await fetch(`${API_BASE_URL}/sik/sync/instansi`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+    body: JSON.stringify({ triggered_by: triggeredBy }),
+  });
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(errorBody.message || `Gagal sinkronisasi instansi SIK: HTTP ${res.status}`);
+  }
+  const json: ApiResponse<SIKSyncInstansiResponse> = await res.json();
+  return json.data;
+}
+
+export async function syncSIKPegawai(payload: {
+  unit_kerja_ids?: string[];
+  unit_kerja_names?: string[];
+  triggered_by?: string;
+}): Promise<SIKSyncPegawaiResponse> {
+  const res = await fetch(`${API_BASE_URL}/sik/sync/pegawai`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(errorBody.message || `Gagal sinkronisasi pegawai SIK: HTTP ${res.status}`);
+  }
+  const json: ApiResponse<SIKSyncPegawaiResponse> = await res.json();
+  return json.data;
+}
+
+export interface SIKAtasanCandidate {
+  nip: string;
+  nama: string;
+  jabatan: string;
+  eselon: string;
+  unit_kerja: string;
+  sub_unit_kerja?: string;
+  is_same_subkantor: boolean;
+  display_label: string;
+}
+
+export interface SIKAtasanCheckResult {
+  pegawai_nip: string;
+  pegawai_nama: string;
+  unit_kerja: string;
+  sub_unit_kerja?: string;
+  candidates: SIKAtasanCandidate[];
+  source: string;
+}
+
+export async function checkAtasanSIK(nip: string): Promise<SIKAtasanCheckResult> {
+  const res = await fetch(`${API_BASE_URL}/sik/pegawai/${encodeURIComponent(nip)}/atasan`, {
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+  });
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(errorBody.message || `Gagal memeriksa atasan dari SI-K: HTTP ${res.status}`);
+  }
+  const json: ApiResponse<SIKAtasanCheckResult> = await res.json();
+  return json.data;
+}
+
+// ==========================================
+// PENILAIAN AKTIF & FORM KUESIONER 360 API
+// ==========================================
+
+export interface PertanyaanFormItem {
+  butirId: string;
+  fokusTitle: string;
+  code: string;
+  text: string;
+  agendaHint?: string;
+}
+
+export interface PertanyaanTerbukaItem {
+  fokusId: string;
+  code: string;
+  text: string;
+}
+
+export interface FormPenilaianResponse {
+  penugasanId: string;
+  kategori: string;
+  kategoriLabel: string;
+  alumniNama: string;
+  alumniNip: string;
+  pelatihanNama: string;
+  deadline: string;
+  pertanyaanList: PertanyaanFormItem[];
+  pertanyaanTerbuka: PertanyaanTerbukaItem[];
+}
+
+export interface SubmitJawabanItem {
+  butirId: string;
+  skor: number;
+  catatan?: string;
+}
+
+export interface SubmitJawabanTerbukaItem {
+  fokusId: string;
+  pertanyaanId: string;
+  jawaban: string;
+  kategoriHambatan?: string;
+}
+
+export async function fetchFormPenilaian(
+  penugasanId: string
+): Promise<FormPenilaianResponse> {
+  const res = await fetch(
+    `${API_BASE_URL}/penilaian/form/${encodeURIComponent(penugasanId)}`,
+    {
+      headers: { "Content-Type": "application/json", ...getAuthHeader() },
+    }
+  );
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(
+      errorBody.message || `Gagal memuat formulir penilaian: HTTP ${res.status}`
+    );
+  }
+  const json: ApiResponse<FormPenilaianResponse> = await res.json();
+  return json.data;
+}
+
+export async function submitFormPenilaian(payload: {
+  penugasanId: string;
+  jawaban: SubmitJawabanItem[];
+  jawabanTerbuka?: SubmitJawabanTerbukaItem[];
+}): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/penilaian/submit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(
+      errorBody.message || `Gagal mengirim penilaian: HTTP ${res.status}`
+    );
+  }
+}
+
+
+// ==========================================
+// SYSTEM SETTINGS & INTEGRATIONS API
+// ==========================================
+
+export interface SystemSettingData {
+  id?: string;
+  appName: string;
+  appSubtitle: string;
+  instansiNama: string;
+  kementerianNama: string;
+  supportEmail: string;
+  supportPhone: string;
+  defaultLikertScale: number;
+  minRekanAnonymity: number;
+  showIndividualScore: boolean;
+  requireKmsBeforeEval: boolean;
+  autoEscalationDays: number;
+  timezone: string;
+  updatedAt?: string;
+}
+
+export interface IntegrationConfigItem {
+  key: string;
+  name: string;
+  category: "kepegawaian" | "pembelajaran" | "notifikasi" | string;
+  description: string;
+  endpointUrl: string;
+  authMode: string;
+  apiKeyMasked: string;
+  enabled: boolean;
+  status: "Terhubung" | "Perlu Konfigurasi" | "Nonaktif" | string;
+  autoSyncCron: string;
+  lastSyncAt?: string;
+  lastSyncSummary: string;
+  updatedAt?: string;
+}
+
+export async function fetchSystemSettings(): Promise<SystemSettingData> {
+  const res = await fetch(`${API_BASE_URL}/system/settings`, {
+    method: "GET",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(errorBody.message || `Gagal memuat pengaturan sistem: HTTP ${res.status}`);
+  }
+  const json: ApiResponse<SystemSettingData> = await res.json();
+  return json.data;
+}
+
+export async function updateSystemSettings(
+  payload: SystemSettingData
+): Promise<SystemSettingData> {
+  const res = await fetch(`${API_BASE_URL}/system/settings`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(errorBody.message || `Gagal menyimpan pengaturan sistem: HTTP ${res.status}`);
+  }
+  const json: ApiResponse<SystemSettingData> = await res.json();
+  return json.data;
+}
+
+export async function fetchIntegrations(): Promise<IntegrationConfigItem[]> {
+  const res = await fetch(`${API_BASE_URL}/system/integrations`, {
+    method: "GET",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(errorBody.message || `Gagal memuat daftar integrasi: HTTP ${res.status}`);
+  }
+  const json: ApiResponse<IntegrationConfigItem[]> = await res.json();
+  return json.data || [];
+}
+
+export async function updateIntegrationConfig(
+  key: string,
+  payload: {
+    endpointUrl: string;
+    apiKeyMasked: string;
+    enabled: boolean;
+    autoSyncCron: string;
+  }
+): Promise<IntegrationConfigItem> {
+  const res = await fetch(`${API_BASE_URL}/system/integrations/${encodeURIComponent(key)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(errorBody.message || `Gagal menyimpan konfigurasi integrasi: HTTP ${res.status}`);
+  }
+  const json: ApiResponse<IntegrationConfigItem> = await res.json();
+  return json.data;
+}
+
+export async function testIntegrationConnection(
+  key: string
+): Promise<IntegrationConfigItem> {
+  const res = await fetch(`${API_BASE_URL}/system/integrations/${encodeURIComponent(key)}/test`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+  });
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(errorBody.message || `Gagal menguji koneksi integrasi: HTTP ${res.status}`);
+  }
+  const json: ApiResponse<IntegrationConfigItem> = await res.json();
+  return json.data;
+}
+
+export async function changePassword(payload: {
+  old_password: string;
+  new_password: string;
+}): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/auth/change-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(errorBody.message || `Gagal mengubah kata sandi: HTTP ${res.status}`);
+  }
+}
+
+
+// ==========================================
+// SIK LOOKUP & INDIVIDUAL SYNC API
+// ==========================================
+
+export interface SIKPegawaiRecordItem {
+  nip: string;
+  nama: string;
+  email: string;
+  phone: string;
+  jabatan: string;
+  jenis_jabatan?: string;
+  unit_kerja: string;
+  sub_unit_kerja?: string;
+  satuan_kerja?: string;
+  pangkat?: string;
+  golongan?: string;
+  eselon?: string;
+  status_kepegawaian?: string;
+}
+
+export interface SIKPegawaiLookupItem {
+  pegawai: SIKPegawaiRecordItem;
+  already_exists: boolean;
+}
+
+export interface SIKPegawaiLookupResponse {
+  items: SIKPegawaiLookupItem[];
+  total: number;
+  source: string;
+  searched_scope: string;
+  hint?: string;
+}
+
+export interface SIKIndividualSyncResponse {
+  total_synced: number;
+  total_inserted: number;
+  total_updated: number;
+  total_unchanged: number;
+  total_failed: number;
+  source: string;
+  synced_at: string;
+  message: string;
+  history_id?: string;
+}
+
+export async function lookupSIKPegawai(payload: {
+  nip?: string;
+  nama?: string;
+  unit_kerja?: string;
+}): Promise<SIKPegawaiLookupResponse> {
+  const res = await fetch(`${API_BASE_URL}/sik/pegawai/lookup`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(errorBody.message || `Gagal mencari pegawai di SI-K: HTTP ${res.status}`);
+  }
+  const json: ApiResponse<SIKPegawaiLookupResponse> = await res.json();
+  return json.data;
+}
+
+export async function syncSIKPegawaiIndividual(payload: {
+  nip?: string;
+  nips?: string[];
+  triggered_by?: string;
+}): Promise<SIKIndividualSyncResponse> {
+  const res = await fetch(`${API_BASE_URL}/sik/pegawai/sync`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(errorBody.message || `Gagal menyinkronkan pegawai dari SI-K: HTTP ${res.status}`);
+  }
+  const json: ApiResponse<SIKIndividualSyncResponse> = await res.json();
+  return json.data;
 }

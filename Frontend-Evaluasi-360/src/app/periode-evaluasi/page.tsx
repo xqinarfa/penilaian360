@@ -17,6 +17,8 @@ import {
   fetchPeriodeList,
   fetchPenilaianTertundaList,
   kirimPengingatPenugasan,
+  fetchScheduleRules,
+  type ScheduleRulesData,
 } from "@/lib/api";
 
 function PeriodeEvaluasiContent() {
@@ -31,6 +33,7 @@ function PeriodeEvaluasiContent() {
 
   const [tertundaList, setTertundaList] = useState<PenilaianTertundaItem[]>([]);
   const [isLoadingTertunda, setIsLoadingTertunda] = useState(true);
+  const [scheduleRules, setScheduleRules] = useState<ScheduleRulesData | null>(null);
 
   const [selectedPendingItem, setSelectedPendingItem] = useState<PenilaianTertundaItem | null>(null);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
@@ -95,10 +98,20 @@ function PeriodeEvaluasiContent() {
     }
   }, []);
 
+  const loadScheduleRules = useCallback(async () => {
+    try {
+      const data = await fetchScheduleRules();
+      setScheduleRules(data);
+    } catch {
+      // ignore initial load error; modal will surface if still unreachable
+    }
+  }, []);
+
   useEffect(() => {
     loadPeriodeData();
     loadTertundaData();
-  }, [loadPeriodeData, loadTertundaData]);
+    loadScheduleRules();
+  }, [loadPeriodeData, loadTertundaData, loadScheduleRules]);
 
   const handleCreatePeriodeSuccess = (newPeriode: PeriodeEvaluasiItem) => {
     setPeriodeList((prev) => [newPeriode, ...prev]);
@@ -146,27 +159,27 @@ function PeriodeEvaluasiContent() {
           <AnimatePresence>
             {notification && (
               <motion.div
-                className={`mb-4 p-4 rounded-lg flex items-center justify-between text-sm ${
+                className={`pgw-toast ${
                   notification.type === "success"
-                    ? "bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-                    : "bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
+                    ? "pgw-toast--success"
+                    : "pgw-toast--error"
                 }`}
                 initial={{ opacity: 0, y: -8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
               >
-                <div className="flex items-center gap-2">
+                <div className="pgw-toast-left">
                   {notification.type === "success" ? (
-                    <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400" />
+                    <CheckCircle2 size={16} />
                   ) : (
-                    <AlertCircle size={16} className="text-rose-600 dark:text-rose-400" />
+                    <AlertCircle size={16} />
                   )}
                   <span>{notification.message}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setNotification(null)}
-                  className="text-muted hover:text-foreground"
+                  className="pgw-toast-close"
                 >
                   <X size={14} />
                 </button>
@@ -190,6 +203,7 @@ function PeriodeEvaluasiContent() {
                 onClick={() => {
                   loadPeriodeData();
                   loadTertundaData();
+                  loadScheduleRules();
                 }}
                 title="Segarkan data dari database backend"
                 whileHover={{ scale: 1.02 }}
@@ -278,7 +292,10 @@ function PeriodeEvaluasiContent() {
                 transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
               >
                 <PeriodeTable data={periodeList} isLoading={isLoadingPeriode} />
-                <AturanAntreanCards onOpenScheduleModal={() => setIsScheduleModalOpen(true)} />
+                <AturanAntreanCards
+                  scheduleRules={scheduleRules}
+                  onOpenScheduleModal={() => setIsScheduleModalOpen(true)}
+                />
               </motion.div>
             )}
 
@@ -319,6 +336,15 @@ function PeriodeEvaluasiContent() {
       <ScheduleModal
         isOpen={isScheduleModalOpen}
         onClose={() => setIsScheduleModalOpen(false)}
+        initialRules={scheduleRules}
+        periodeList={periodeList}
+        onSaveRules={(rules) => {
+          setScheduleRules(rules);
+          setNotification({
+            type: "success",
+            message: `Aturan penjadwalan berhasil disimpan ke database (Jeda ${rules.delayDaysAfterLms} hari pasca LMS, persiapan ${rules.prepDays} hari, durasi ${rules.durationDays} hari).`,
+          });
+        }}
       />
 
       {/* Buat Periode Manual Modal */}

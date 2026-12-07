@@ -20,10 +20,47 @@ type GormPegawaiRepository struct {
 }
 
 func NewGormPegawaiRepository(db *gorm.DB) *GormPegawaiRepository {
+	_ = db.Exec("ALTER TABLE users ADD COLUMN IF NOT EXISTS status_pegawai VARCHAR(100) NOT NULL DEFAULT ''").Error
+	_ = db.Exec("ALTER TABLE users ALTER COLUMN status_pegawai TYPE VARCHAR(100)").Error
+	_ = db.Exec("ALTER TABLE users ALTER COLUMN status_pegawai SET DEFAULT ''").Error
+	_ = db.Exec("UPDATE users SET status_pegawai = '' WHERE status_pegawai = 'Pegawai'").Error
+	// Ensure default Super Administrator seed account has super_admin role
+	_ = db.Exec("UPDATE users SET role = 'super_admin' WHERE nip = '198501012010121001' AND role = 'admin'").Error
 	_ = db.AutoMigrate(&domain.SIKSyncHistoryItem{})
 	repo := &GormPegawaiRepository{db: db}
 	repo.seedSyncHistoryIfEmpty()
 	return repo
+}
+
+func parseStatusLabels(raw string) []string {
+	validOrder := []string{"Alumni", "Evaluator"}
+	found := make(map[string]bool)
+	for _, part := range strings.Split(raw, ",") {
+		p := strings.TrimSpace(part)
+		switch strings.ToLower(p) {
+		case "alumni":
+			found["Alumni"] = true
+		case "evaluator":
+			found["Evaluator"] = true
+		}
+	}
+	res := make([]string, 0, 2)
+	for _, lbl := range validOrder {
+		if found[lbl] {
+			res = append(res, lbl)
+		}
+	}
+	return res
+}
+
+func normalizeStatusString(labels []string, fallback string) string {
+	if labels != nil {
+		return strings.Join(parseStatusLabels(strings.Join(labels, ",")), ",")
+	}
+	if strings.TrimSpace(fallback) != "" {
+		return strings.Join(parseStatusLabels(fallback), ",")
+	}
+	return ""
 }
 
 func (r *GormPegawaiRepository) List(ctx context.Context, search, unitKerja string, statusRelasi string, limit, offset int) ([]domain.PegawaiItemResponse, int64, error) {
@@ -101,14 +138,19 @@ func (r *GormPegawaiRepository) FindByID(ctx context.Context, id uuid.UUID) (*do
 		status = domain.StatusRelasiRekanKurang
 	}
 
+	statusLabels := parseStatusLabels(u.StatusPegawai)
+	statusPegawai := strings.Join(statusLabels, ",")
+
 	return &domain.PegawaiItemResponse{
-		ID:           u.ID.String(),
-		Nama:         u.FullName,
-		NIP:          u.NIP,
-		Jabatan:      u.Jabatan,
-		UnitKerja:    u.UnitKerja,
-		Role:         string(u.Role),
-		StatusRelasi: status,
+		ID:            u.ID.String(),
+		Nama:          u.FullName,
+		NIP:           u.NIP,
+		Jabatan:       u.Jabatan,
+		UnitKerja:     u.UnitKerja,
+		Role:          string(u.Role),
+		StatusPegawai: statusPegawai,
+		StatusLabels:  statusLabels,
+		StatusRelasi:  status,
 		Atasan:       atasanStr,
 		RekanKerja:   rekanList,
 		Bawahan:      bawahanList,
@@ -234,16 +276,19 @@ func (r *GormPegawaiRepository) Create(ctx context.Context, req *domain.CreatePe
 		}
 	}
 
+	statusPegawai := normalizeStatusString(req.StatusLabels, req.StatusPegawai)
+
 	user := userdomain.User{
-		ID:           newID,
-		NIP:          req.NIP,
-		Email:        req.Email,
-		FullName:     req.Nama,
-		Jabatan:      req.Jabatan,
-		UnitKerja:    req.UnitKerja,
-		Phone:        req.Phone,
-		Role:         role,
-		IsActive:     true,
+		ID:            newID,
+		NIP:           req.NIP,
+		Email:         req.Email,
+		FullName:      req.Nama,
+		Jabatan:       req.Jabatan,
+		UnitKerja:     req.UnitKerja,
+		Phone:         req.Phone,
+		Role:          role,
+		StatusPegawai: statusPegawai,
+		IsActive:      true,
 		PasswordHash: passHash,
 		CreatedAt:    time.Now(),
 		UpdatedAt:    time.Now(),
@@ -283,6 +328,11 @@ func (r *GormPegawaiRepository) Update(ctx context.Context, id uuid.UUID, req *d
 	}
 	if req.Role != "" {
 		updates["role"] = req.Role
+	}
+	if req.StatusLabels != nil {
+		updates["status_pegawai"] = normalizeStatusString(*req.StatusLabels, "")
+	} else if req.StatusPegawai != nil {
+		updates["status_pegawai"] = normalizeStatusString(nil, *req.StatusPegawai)
 	}
 	if req.IsActive != nil {
 		updates["is_active"] = *req.IsActive

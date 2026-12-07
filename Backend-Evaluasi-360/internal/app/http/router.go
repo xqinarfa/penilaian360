@@ -15,6 +15,8 @@ import (
 	pegawaidelivery "github.com/kalanara/evaluasi360-backend/internal/modules/pegawai/delivery/http"
 	penilaiandelivery "github.com/kalanara/evaluasi360-backend/internal/modules/penilaian/delivery/http"
 	periodedelivery "github.com/kalanara/evaluasi360-backend/internal/modules/periode/delivery/http"
+	sikdelivery "github.com/kalanara/evaluasi360-backend/internal/modules/sik/delivery/http"
+	systemdelivery "github.com/kalanara/evaluasi360-backend/internal/modules/system/delivery/http"
 	userdelivery "github.com/kalanara/evaluasi360-backend/internal/modules/user/delivery/http"
 	userdomain "github.com/kalanara/evaluasi360-backend/internal/modules/user/domain"
 	"github.com/kalanara/evaluasi360-backend/internal/platform/middleware"
@@ -32,6 +34,8 @@ type RouterConfig struct {
 	PeriodeHandler   *periodedelivery.PeriodeHandler
 	PenilaianHandler *penilaiandelivery.PenilaianHandler
 	LaporanHandler   *laporandelivery.LaporanHandler
+	SIKHandler       *sikdelivery.SIKHandler
+	SystemHandler    *systemdelivery.SystemHandler
 }
 
 func SetupRouter(cfg *RouterConfig) *gin.Engine {
@@ -124,6 +128,8 @@ func SetupRouter(cfg *RouterConfig) *gin.Engine {
 		v1Group.GET("/laporan/alumni/:id", cfg.LaporanHandler.GetDetailIndividu)
 
 		// Periode & Penilaian tertunda views
+		v1Group.GET("/periode/schedule-rules", cfg.PeriodeHandler.GetScheduleRules)
+		v1Group.PUT("/periode/schedule-rules", cfg.PeriodeHandler.UpdateScheduleRules)
 		v1Group.GET("/periode", cfg.PeriodeHandler.ListPeriode)
 		v1Group.POST("/periode", cfg.PeriodeHandler.CreatePeriode)
 		v1Group.GET("/periode/:id", cfg.PeriodeHandler.GetPeriode)
@@ -138,15 +144,44 @@ func SetupRouter(cfg *RouterConfig) *gin.Engine {
 		v1Group.POST("/penugasan/:id/pengingat", cfg.PeriodeHandler.KirimPengingat)
 
 		// Module Pegawai endpoints
+		optionalAuth := middleware.OptionalAuth(cfg.JWTService)
 		v1Group.GET("/pegawai/sync-history", cfg.PegawaiHandler.GetSyncHistory)
 		v1Group.POST("/pegawai/sync-sik", cfg.PegawaiHandler.TriggerSyncSIK)
 		v1Group.GET("/pegawai", cfg.PegawaiHandler.ListPegawai)
 		v1Group.GET("/pegawai/:id", cfg.PegawaiHandler.GetPegawai)
-		v1Group.PUT("/pegawai/:id", cfg.PegawaiHandler.UpdatePegawai)
-		v1Group.PUT("/pegawai/:id/relasi", cfg.PegawaiHandler.UpdateRelasi)
-		v1Group.POST("/pegawai", cfg.PegawaiHandler.CreatePegawai)
-		v1Group.DELETE("/pegawai/:id", cfg.PegawaiHandler.DeletePegawai)
-		v1Group.DELETE("/pegawai", cfg.PegawaiHandler.DeleteBatchPegawai)
+		v1Group.PUT("/pegawai/:id", optionalAuth, cfg.PegawaiHandler.UpdatePegawai)
+		v1Group.PUT("/pegawai/:id/relasi", optionalAuth, cfg.PegawaiHandler.UpdateRelasi)
+		v1Group.POST("/pegawai", optionalAuth, cfg.PegawaiHandler.CreatePegawai)
+		v1Group.DELETE("/pegawai/:id", optionalAuth, cfg.PegawaiHandler.DeletePegawai)
+		v1Group.DELETE("/pegawai", optionalAuth, cfg.PegawaiHandler.DeleteBatchPegawai)
+
+		// Module SIK (Sinkronisasi Pegawai & Instansi dari SIK Kemenhub SOAP)
+		if cfg.SIKHandler != nil {
+			sikGroup := v1Group.Group("/sik")
+			{
+				sikGroup.GET("/satuan-kerja", cfg.SIKHandler.ListSatuanKerja)
+				sikGroup.GET("/unit-kerja", cfg.SIKHandler.ListUnitKerja)
+				sikGroup.GET("/sub-unit-kerja", cfg.SIKHandler.ListSubUnitKerja)
+				sikGroup.POST("/sync", cfg.SIKHandler.SyncPegawai)
+				sikGroup.POST("/sync/pegawai", cfg.SIKHandler.SyncPegawai)
+				sikGroup.POST("/sync/instansi", cfg.SIKHandler.SyncInstansi)
+				sikGroup.POST("/pegawai/lookup", cfg.SIKHandler.LookupPegawai)
+				sikGroup.POST("/pegawai/sync", cfg.SIKHandler.SyncPegawaiIndividual)
+				sikGroup.GET("/pegawai/:nip/atasan", cfg.SIKHandler.CheckAtasan)
+			}
+		}
+
+		// Module System (Pengaturan & Integrasi)
+		if cfg.SystemHandler != nil {
+			sysGroup := v1Group.Group("/system")
+			{
+				sysGroup.GET("/settings", cfg.SystemHandler.GetSettings)
+				sysGroup.PUT("/settings", cfg.SystemHandler.UpdateSettings)
+				sysGroup.GET("/integrations", cfg.SystemHandler.ListIntegrations)
+				sysGroup.PUT("/integrations/:key", cfg.SystemHandler.UpdateIntegration)
+				sysGroup.POST("/integrations/:key/test", cfg.SystemHandler.TestIntegration)
+			}
+		}
 
 		// Authenticated Routes
 		authMiddleware := middleware.Auth(cfg.JWTService, cfg.BlacklistRepo)
@@ -162,7 +197,7 @@ func SetupRouter(cfg *RouterConfig) *gin.Engine {
 			{
 				userGroup.GET("/me", cfg.UserHandler.Me)
 				userGroup.PUT("/me", cfg.UserHandler.UpdateMe)
-				userGroup.GET("", middleware.RequireRoles(string(userdomain.RoleAdmin)), cfg.UserHandler.ListUsers)
+				userGroup.GET("", middleware.RequireRoles(string(userdomain.RoleSuperAdmin), string(userdomain.RoleAdmin)), cfg.UserHandler.ListUsers)
 			}
 			authenticated.GET("/auth/me", cfg.UserHandler.Me)
 		}

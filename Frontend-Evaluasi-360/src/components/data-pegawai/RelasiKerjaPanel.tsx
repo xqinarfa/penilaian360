@@ -2,25 +2,35 @@
 
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { X, Check, AlertTriangle, ChevronDown, Loader2 } from "lucide-react";
+import { X, Check, AlertTriangle, ChevronDown, Loader2, Search, Shield, Lock } from "lucide-react";
 import type { PegawaiItem } from "@/types";
+import { checkAtasanSIK, type SIKAtasanCandidate } from "@/lib/api";
 
 interface RelasiKerjaPanelProps {
   pegawai: PegawaiItem | null;
   allPegawai?: PegawaiItem[];
+  currentUserRole?: string;
   isSaving?: boolean;
   onClose: () => void;
   onSave: (updated: PegawaiItem) => void;
   onEditPegawai?: (emp: PegawaiItem) => void;
+  onUpdateAccess?: (
+    empId: string,
+    payload: { role?: string; statusLabels?: string[] }
+  ) => Promise<void>;
 }
+
+const ALL_STATUS_LABELS = ["Alumni", "Evaluator"] as const;
 
 export default function RelasiKerjaPanel({
   pegawai,
   allPegawai = [],
+  currentUserRole = "",
   isSaving = false,
   onClose,
   onSave,
   onEditPegawai,
+  onUpdateAccess,
 }: RelasiKerjaPanelProps) {
   const [atasan, setAtasan] = useState("");
   const [rekanList, setRekanList] = useState<string[]>([]);
@@ -28,6 +38,17 @@ export default function RelasiKerjaPanel({
   const [newRekanInput, setNewRekanInput] = useState("");
   const [newBawahanInput, setNewBawahanInput] = useState("");
   const [hasChanges, setHasChanges] = useState(false);
+  const [isCheckingSIK, setIsCheckingSIK] = useState(false);
+  const [sikCandidates, setSikCandidates] = useState<SIKAtasanCandidate[] | null>(null);
+  const [sikError, setSikError] = useState<string | null>(null);
+
+  // Role & Multi-Status state
+  const [selectedRole, setSelectedRole] = useState<string>("pegawai");
+  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
+  const [isSavingAccess, setIsSavingAccess] = useState(false);
+
+  const isSuperAdmin = currentUserRole === "super_admin";
+  const canEditStatus = currentUserRole === "super_admin" || currentUserRole === "admin";
 
   // Generate dynamic atasan options from live employees in the database (excluding current pegawai)
   const candidateList = allPegawai.filter((p) => p.id !== pegawai?.id);
@@ -41,9 +62,41 @@ export default function RelasiKerjaPanel({
       setAtasan(pegawai.atasan || "");
       setRekanList(pegawai.rekanKerja || []);
       setBawahanList(pegawai.bawahan || []);
+      setSelectedRole(pegawai.role || "pegawai");
+      const parsedStatuses =
+        pegawai.statusLabels
+          ? [...pegawai.statusLabels]
+          : (pegawai.statusPegawai || "")
+              .split(",")
+              .map((s) => s.trim())
+              .filter((s) => s === "Alumni" || s === "Evaluator");
+      setSelectedStatuses(parsedStatuses);
       setHasChanges(false);
+      setSikCandidates(null);
+      setSikError(null);
     }
   }, [pegawai]);
+
+  const handleCheckAtasanSIK = async () => {
+    if (!pegawai?.nip) return;
+    setIsCheckingSIK(true);
+    setSikError(null);
+    try {
+      const res = await checkAtasanSIK(pegawai.nip);
+      const cands = res.candidates || [];
+      setSikCandidates(cands);
+      if (cands.length > 0) {
+        setAtasan(cands[0].display_label);
+        setHasChanges(true);
+      } else {
+        setSikError("Tidak ditemukan pejabat struktural di kantor pegawai ini pada SI-K.");
+      }
+    } catch (err: unknown) {
+      setSikError(err instanceof Error ? err.message : "Gagal memeriksa atasan di SI-K.");
+    } finally {
+      setIsCheckingSIK(false);
+    }
+  };
 
   if (!pegawai) return null;
 
@@ -149,17 +202,193 @@ export default function RelasiKerjaPanel({
               )}
             </div>
             <span className="dash-relasi-role">
-              NIP: {pegawai.nip} · <span className="uppercase font-semibold">{pegawai.role || "pegawai"}</span>
+              NIP: {pegawai.nip} ·{" "}
+              <strong style={{ textTransform: "uppercase" }}>
+                {pegawai.role === "super_admin"
+                  ? "Super Admin"
+                  : pegawai.role === "admin"
+                  ? "Admin"
+                  : "Pegawai"}
+              </strong>
+              {selectedStatuses.length > 0 && (
+                <> · <span>{selectedStatuses.join(", ")}</span></>
+              )}
             </span>
             <span className="text-xs text-muted block">{pegawai.unitKerja}</span>
           </div>
         </div>
 
+        {/* Hak Akses (Super Admin) & Status Multi-Label (Admin & Super Admin) */}
+        {onUpdateAccess && (isSuperAdmin || canEditStatus) && (
+          <div
+            style={{
+              padding: "12px",
+              borderRadius: "10px",
+              background: "#f8fafc",
+              border: "1px solid #e2e8f0",
+              display: "flex",
+              flexDirection: "column",
+              gap: "10px",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <span style={{ fontSize: "12px", fontWeight: 700, color: "#0b2e59", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <Shield size={13} color="#0878f8" />
+                Hak Akses &amp; Status Evaluasi
+              </span>
+            </div>
+
+            {/* Role Selector (Super Admin Only) */}
+            <div>
+              <div style={{ fontSize: "11px", fontWeight: 600, color: "#475569", marginBottom: 5, display: "flex", alignItems: "center", gap: 4 }}>
+                <span>Role Sistem</span>
+                {!isSuperAdmin && (
+                  <span style={{ fontSize: "10px", color: "#94a3b8", display: "inline-flex", alignItems: "center", gap: 3 }}>
+                    <Lock size={10} /> Khusus Super Admin
+                  </span>
+                )}
+              </div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {[
+                  { value: "pegawai", label: "Pegawai" },
+                  { value: "admin", label: "Admin" },
+                  { value: "super_admin", label: "Super Admin" },
+                ].map((r) => {
+                  const active = selectedRole === r.value;
+                  return (
+                    <button
+                      key={r.value}
+                      type="button"
+                      disabled={!isSuperAdmin}
+                      onClick={() => setSelectedRole(r.value)}
+                      style={{
+                        padding: "4px 10px",
+                        fontSize: "11.5px",
+                        fontWeight: 600,
+                        borderRadius: "7px",
+                        border: active ? "1px solid #0878f8" : "1px solid #cbd5e1",
+                        background: active ? "#0878f8" : "#ffffff",
+                        color: active ? "#ffffff" : "#334155",
+                        cursor: isSuperAdmin ? "pointer" : "not-allowed",
+                        opacity: !isSuperAdmin && !active ? 0.55 : 1,
+                      }}
+                    >
+                      {r.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Stackable Multi-Status Labels (Admin & Super Admin) */}
+            <div>
+              <div style={{ fontSize: "11px", fontWeight: 600, color: "#475569", marginBottom: 5 }}>
+                Status / Label <span style={{ fontWeight: 400, color: "#64748b" }}>(opsional, dapat ditumpuk)</span>
+              </div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {ALL_STATUS_LABELS.map((lbl) => {
+                  const checked = selectedStatuses.includes(lbl);
+                  return (
+                    <button
+                      key={lbl}
+                      type="button"
+                      onClick={() => {
+                        setSelectedStatuses((prev) =>
+                          prev.includes(lbl)
+                            ? prev.filter((x) => x !== lbl)
+                            : [...prev, lbl]
+                        );
+                      }}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                        padding: "4px 10px",
+                        fontSize: "11.5px",
+                        fontWeight: 600,
+                        borderRadius: "999px",
+                        border: checked ? "1px solid #10b981" : "1px solid #cbd5e1",
+                        background: checked ? "#ecfdf5" : "#ffffff",
+                        color: checked ? "#065f46" : "#475569",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {checked && <Check size={11} />}
+                      <span>{lbl}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={isSavingAccess}
+              onClick={async () => {
+                setIsSavingAccess(true);
+                try {
+                  const payload: { role?: string; statusLabels?: string[] } = {
+                    statusLabels: selectedStatuses,
+                  };
+                  if (isSuperAdmin) {
+                    payload.role = selectedRole;
+                  }
+                  await onUpdateAccess(pegawai.id, payload);
+                } finally {
+                  setIsSavingAccess(false);
+                }
+              }}
+              style={{
+                marginTop: 2,
+                padding: "6px 12px",
+                fontSize: "12px",
+                fontWeight: 600,
+                borderRadius: "8px",
+                border: "none",
+                background: "#0b2e59",
+                color: "#ffffff",
+                cursor: isSavingAccess ? "wait" : "pointer",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 6,
+              }}
+            >
+              {isSavingAccess ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+              <span>{isSavingAccess ? "Menyimpan..." : "Simpan Role & Status"}</span>
+            </button>
+          </div>
+        )}
+
         {/* Input Atasan */}
         <div className="dash-relasi-field">
-          <label className="dash-field-label" htmlFor="select-atasan">
-            Atasan Langsung <span className="text-danger">*</span>
-          </label>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
+            <label className="dash-field-label" htmlFor="select-atasan" style={{ marginBottom: 0 }}>
+              Atasan Langsung <span className="text-danger">*</span>
+            </label>
+            <button
+              type="button"
+              onClick={handleCheckAtasanSIK}
+              disabled={isCheckingSIK}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 5,
+                padding: "4px 9px",
+                fontSize: 11.5,
+                fontWeight: 600,
+                color: "#0878f8",
+                background: "#f0f7ff",
+                border: "1px solid #b9daff",
+                borderRadius: 6,
+                cursor: isCheckingSIK ? "wait" : "pointer",
+              }}
+              title="Periksa kandidat pejabat struktural / atasan langsung dari SI-K Kemenhub"
+            >
+              {isCheckingSIK ? <Loader2 size={12} className="animate-spin" /> : <Search size={12} />}
+              <span>{isCheckingSIK ? "Memeriksa SI-K..." : "Periksa dari SI-K"}</span>
+            </button>
+          </div>
           <div className="dash-select-wrapper">
             <select
               id="select-atasan"
@@ -183,6 +412,64 @@ export default function RelasiKerjaPanel({
             </select>
             <ChevronDown size={14} className="dash-select-chevron" aria-hidden="true" />
           </div>
+
+          {sikError && (
+            <div style={{ marginTop: 6, fontSize: 12, color: "#be123c", background: "#fff1f2", border: "1px solid #fecdd3", padding: "6px 10px", borderRadius: 7 }}>
+              {sikError}
+            </div>
+          )}
+
+          {sikCandidates && sikCandidates.length > 0 && (
+            <div style={{ marginTop: 8, border: "1px solid #dbeafe", background: "#f8fbff", borderRadius: 8, padding: 8 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#1e40af", marginBottom: 6, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span>Kandidat Atasan dari SI-K ({sikCandidates.length})</span>
+                <button
+                  type="button"
+                  onClick={() => setSikCandidates(null)}
+                  style={{ background: "transparent", border: "none", cursor: "pointer", color: "#64748b" }}
+                >
+                  <X size={12} />
+                </button>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 5, maxHeight: 170, overflowY: "auto" }}>
+                {sikCandidates.map((cand) => (
+                  <button
+                    key={cand.nip}
+                    type="button"
+                    onClick={() => {
+                      setAtasan(cand.display_label);
+                      setHasChanges(true);
+                      setSikCandidates(null);
+                    }}
+                    style={{
+                      textAlign: "left",
+                      padding: "6px 8px",
+                      borderRadius: 6,
+                      border: "1px solid #e2e8f0",
+                      background: "#ffffff",
+                      cursor: "pointer",
+                      fontSize: 12,
+                    }}
+                  >
+                    <div style={{ fontWeight: 600, color: "#0a1d37", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <span>{cand.nama}</span>
+                      {cand.is_same_subkantor && (
+                        <span style={{ fontSize: 10, fontWeight: 700, padding: "1px 6px", borderRadius: 999, background: "#d1fae5", color: "#065f46" }}>
+                          1 Sub-Unit
+                        </span>
+                      )}
+                      {cand.eselon && (
+                        <span style={{ fontSize: 10, fontWeight: 600, padding: "1px 6px", borderRadius: 999, background: "#eff6ff", color: "#1d4ed8" }}>
+                          {cand.eselon}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>{cand.jabatan}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Input Rekan Kerja (Peers) */}

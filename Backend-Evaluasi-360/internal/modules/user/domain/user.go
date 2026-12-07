@@ -10,10 +10,11 @@ import (
 type UserRole string
 
 const (
-	RoleAdmin     UserRole = "admin"
-	RolePegawai   UserRole = "pegawai"
-	RoleEvaluator UserRole = "evaluator"
-	RoleAlumni    UserRole = "alumni"
+	RoleSuperAdmin UserRole = "super_admin"
+	RoleAdmin      UserRole = "admin"
+	RolePegawai    UserRole = "pegawai"
+	RoleEvaluator  UserRole = "evaluator"
+	RoleAlumni     UserRole = "alumni"
 )
 
 type User struct {
@@ -21,9 +22,10 @@ type User struct {
 	NIP          string     `json:"nip" gorm:"column:nip;type:varchar(50);uniqueIndex;not null"`
 	Email        string     `json:"email" gorm:"type:varchar(255);uniqueIndex;not null"`
 	PasswordHash string     `json:"-" gorm:"type:varchar(255);not null"`
-	FullName     string     `json:"full_name" gorm:"type:varchar(255);not null"`
-	Role         UserRole   `json:"role" gorm:"type:varchar(50);not null;default:'pegawai'"`
-	Jabatan      string     `json:"jabatan" gorm:"type:varchar(255)"`
+	FullName      string     `json:"full_name" gorm:"type:varchar(255);not null"`
+	Role          UserRole   `json:"role" gorm:"type:varchar(50);not null;default:'pegawai'"`
+	StatusPegawai string     `json:"status_pegawai" gorm:"column:status_pegawai;type:varchar(100);not null;default:''"`
+	Jabatan       string     `json:"jabatan" gorm:"type:varchar(255)"`
 	UnitKerja    string     `json:"unit_kerja" gorm:"type:varchar(255)"`
 	Phone        string     `json:"phone" gorm:"type:varchar(50)"`
 	AvatarURL    string     `json:"avatar_url" gorm:"type:varchar(512)"`
@@ -38,9 +40,10 @@ type UserResponse struct {
 	ID        uuid.UUID `json:"id"`
 	NIP       string    `json:"nip"`
 	Email     string    `json:"email"`
-	FullName  string    `json:"full_name"`
-	Role      UserRole  `json:"role"`
-	Jabatan   string    `json:"jabatan"`
+	FullName      string    `json:"full_name"`
+	Role          UserRole  `json:"role"`
+	StatusPegawai string    `json:"status_pegawai"`
+	Jabatan       string    `json:"jabatan"`
 	UnitKerja string    `json:"unit_kerja"`
 	Phone     string    `json:"phone"`
 	AvatarURL string    `json:"avatar_url"`
@@ -51,12 +54,13 @@ type UserResponse struct {
 
 func (u *User) ToResponse() *UserResponse {
 	return &UserResponse{
-		ID:        u.ID,
-		NIP:       u.NIP,
-		Email:     u.Email,
-		FullName:  u.FullName,
-		Role:      u.Role,
-		Jabatan:   u.Jabatan,
+		ID:            u.ID,
+		NIP:           u.NIP,
+		Email:         u.Email,
+		FullName:      u.FullName,
+		Role:          u.Role,
+		StatusPegawai: u.StatusPegawai,
+		Jabatan:       u.Jabatan,
 		UnitKerja: u.UnitKerja,
 		Phone:     u.Phone,
 		AvatarURL: u.AvatarURL,

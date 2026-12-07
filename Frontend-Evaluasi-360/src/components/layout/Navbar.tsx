@@ -136,11 +136,12 @@ export default function Navbar() {
           aria-label="Beranda Penilaian 360"
         >
           <motion.img
-            src="/kemenhub-corpu.png"
-            alt="Logo Kemenhub Corporate University"
+            src="/assets/fb8f4abf05d878488d8ebc06ad9d8f0f6f6320c7.png"
+            alt="Logo Kementerian Perhubungan"
             className="brand-logo-img"
-            width={134}
-            height={48}
+            width={44}
+            height={44}
+            style={{ width: 44, height: 44, objectFit: "contain" }}
             whileHover={{ scale: 1.04 }}
             transition={{ type: "spring", stiffness: 400, damping: 20 }}
           />

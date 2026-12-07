@@ -56,7 +56,8 @@ export interface ActionQueueItem {
   badgeType: "urgent" | "today" | "sync";
 }
 
-export type UserRole = "admin" | "pegawai" | "evaluator" | "alumni";
+export type UserRole = "super_admin" | "admin" | "pegawai" | "evaluator" | "alumni";
+export type UserStatusLabel = "Alumni" | "Evaluator";
 
 export interface AuthUser {
   id: string;
@@ -64,6 +65,7 @@ export interface AuthUser {
   email: string;
   full_name: string;
   role: UserRole;
+  status_pegawai?: UserStatusLabel;
   jabatan?: string;
   unit_kerja?: string;
   phone?: string;
@@ -78,6 +80,8 @@ export interface PegawaiItem {
   jabatan: string;
   unitKerja: string;
   role?: UserRole;
+  statusPegawai?: string;
+  statusLabels?: UserStatusLabel[];
   email?: string;
   phone?: string;
   statusRelasi: "Lengkap" | "Rekan kurang" | "Atasan kosong";

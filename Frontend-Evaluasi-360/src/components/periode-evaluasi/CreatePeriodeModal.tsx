@@ -29,7 +29,6 @@ export default function CreatePeriodeModal({
 
   useEffect(() => {
     if (isOpen) {
-      // Default dates
       const now = new Date();
       const future = new Date();
       future.setDate(now.getDate() + 21);
@@ -38,9 +37,9 @@ export default function CreatePeriodeModal({
       setStartDate(toIsoDate(now));
       setEndDate(toIsoDate(future));
       setNama("");
+      setStatus("Berjalan");
       setError(null);
 
-      // Fetch pelatihan list
       setIsLoadingPelatihan(true);
       fetchPelatihanList()
         .then((list) => {
@@ -49,7 +48,9 @@ export default function CreatePeriodeModal({
             setSelectedPelatihanId(list[0].id);
           }
         })
-        .catch(() => {})
+        .catch(() => {
+          setError("Gagal memuat daftar jenis pelatihan dari server.");
+        })
         .finally(() => setIsLoadingPelatihan(false));
     }
   }, [isOpen]);
@@ -77,6 +78,10 @@ export default function CreatePeriodeModal({
       setError("Semua kolom bertanda bintang wajib diisi.");
       return;
     }
+    if (new Date(endDate) < new Date(startDate)) {
+      setError("Batas akhir (deadline) tidak boleh lebih awal dari tanggal mulai.");
+      return;
+    }
 
     setIsSubmitting(true);
     setError(null);
@@ -93,7 +98,8 @@ export default function CreatePeriodeModal({
       onSuccess(created);
       onClose();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Gagal membuat periode evaluasi.";
+      const msg =
+        err instanceof Error ? err.message : "Gagal membuat periode evaluasi.";
       setError(msg);
     } finally {
       setIsSubmitting(false);
@@ -103,10 +109,20 @@ export default function CreatePeriodeModal({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="dash-modal-backdrop" role="dialog" aria-modal="true" onClick={onClose}>
+        <motion.div
+          className="dash-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-create-periode-title"
+          onClick={onClose}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+        >
           <motion.div
-            className="dash-modal-container bg-white dark:bg-gray-900 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-800"
-            style={{ maxWidth: "480px", width: "100%" }}
+            className="dash-modal-container"
+            style={{ maxWidth: "520px", width: "100%" }}
             initial={{ opacity: 0, scale: 0.96, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 14 }}
@@ -114,140 +130,142 @@ export default function CreatePeriodeModal({
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between p-5 border-b border-gray-100 dark:border-gray-800">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-950/40 text-primary-600 flex items-center justify-center">
-                  <Calendar size={18} />
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                    Buat Periode Evaluasi Manual
-                  </h3>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    Buka jendela masa pengisian kuesioner evaluasi 360
-                  </p>
-                </div>
+            <div className="dash-modal-header">
+              <div>
+                <span className="dash-modal-pill">Periode Evaluasi Manual</span>
+                <h3 id="modal-create-periode-title" className="dash-modal-title">
+                  Buat Periode Evaluasi Baru
+                </h3>
+                <p className="dash-modal-subtitle">
+                  Buka jendela masa pengisian kuesioner evaluasi 360 untuk angkatan pelatihan
+                </p>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                className="dash-modal-close-btn"
                 aria-label="Tutup modal"
               >
-                <X size={16} />
+                <X size={18} />
               </button>
             </div>
 
-            {/* Error Banner */}
-            {error && (
-              <div className="mx-5 mt-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">
-                {error}
-              </div>
-            )}
+            {error && <div className="pm-error">{error}</div>}
 
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
-              <div>
-                <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                  Nama Periode Evaluasi <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Contoh: Latsar CPNS Gelombang IV 2026"
-                  value={nama}
-                  onChange={(e) => setNama(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                  Jenis Pelatihan & Instrumen <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  disabled={isLoadingPelatihan}
-                  value={selectedPelatihanId}
-                  onChange={(e) => setSelectedPelatihanId(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                >
-                  {pelatihanList.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nama} {p.useInstrumenInti ? "(Instrumen Inti)" : ""}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                    Tanggal Mulai <span className="text-rose-500">*</span>
+            <form onSubmit={handleSubmit}>
+              <div className="pm-form">
+                <div className="pm-field">
+                  <label className="pm-label" htmlFor="pm-nama">
+                    Nama Periode Evaluasi <span className="pm-req">*</span>
                   </label>
                   <input
-                    type="date"
+                    id="pm-nama"
+                    type="text"
                     required
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    placeholder="Contoh: Latsar CPNS Gelombang IV 2026"
+                    value={nama}
+                    onChange={(e) => setNama(e.target.value)}
+                    className="pm-input"
                   />
                 </div>
 
-                <div>
-                  <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                    Batas Akhir (Deadline) <span className="text-rose-500">*</span>
+                <div className="pm-field">
+                  <label className="pm-label" htmlFor="pm-pelatihan">
+                    Jenis Pelatihan &amp; Instrumen <span className="pm-req">*</span>
                   </label>
-                  <input
-                    type="date"
-                    required
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  />
+                  <select
+                    id="pm-pelatihan"
+                    disabled={isLoadingPelatihan}
+                    value={selectedPelatihanId}
+                    onChange={(e) => setSelectedPelatihanId(e.target.value)}
+                    className="pm-select"
+                  >
+                    {pelatihanList.length === 0 ? (
+                      <option value="">
+                        {isLoadingPelatihan ? "Memuat jenis pelatihan..." : "Tidak ada pelatihan"}
+                      </option>
+                    ) : (
+                      pelatihanList.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.nama} {p.useInstrumenInti ? "(Instrumen Inti)" : ""}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <div className="pm-grid-2">
+                  <div className="pm-field">
+                    <label className="pm-label" htmlFor="pm-start">
+                      Tanggal Mulai <span className="pm-req">*</span>
+                    </label>
+                    <input
+                      id="pm-start"
+                      type="date"
+                      required
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      className="pm-input"
+                    />
+                  </div>
+
+                  <div className="pm-field">
+                    <label className="pm-label" htmlFor="pm-end">
+                      Batas Akhir (Deadline) <span className="pm-req">*</span>
+                    </label>
+                    <input
+                      id="pm-end"
+                      type="date"
+                      required
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      className="pm-input"
+                    />
+                  </div>
+                </div>
+
+                <div className="pm-field">
+                  <label className="pm-label" htmlFor="pm-status">
+                    Status Awal Periode
+                  </label>
+                  <select
+                    id="pm-status"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                    className="pm-select"
+                  >
+                    <option value="Berjalan">Berjalan (Aktif Langsung)</option>
+                    <option value="Terjadwal">Terjadwal (Akan Datang)</option>
+                    <option value="Selesai">Selesai</option>
+                  </select>
                 </div>
               </div>
 
-              <div>
-                <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                  Status Awal
-                </label>
-                <select
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                >
-                  <option value="Berjalan">Berjalan (Langsung dibuka untuk penilai)</option>
-                  <option value="Terjadwal">Terjadwal (Menunggu tanggal mulai)</option>
-                </select>
-              </div>
-
-              {/* Actions */}
-              <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800">
+              <div className="dash-modal-footer">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 text-xs font-medium rounded-lg border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+                  className="dash-btn-outline"
+                  disabled={isSubmitting}
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting || !nama.trim()}
-                  className="px-4 py-2 text-xs font-medium rounded-lg bg-primary-600 text-white hover:bg-primary-700 flex items-center gap-1.5"
+                  className="dash-btn-primary"
+                  disabled={isSubmitting || isLoadingPelatihan}
                 >
                   {isSubmitting ? (
-                    <>
-                      <Loader2 size={12} className="animate-spin" />
-                      <span>Menyimpan...</span>
-                    </>
+                    <Loader2 size={15} className="animate-spin" />
                   ) : (
-                    <span>Buat Periode</span>
+                    <Calendar size={15} />
                   )}
+                  <span>{isSubmitting ? "Menyimpan..." : "Simpan Periode"}</span>
                 </button>
               </div>
             </form>
           </motion.div>
-        </div>
+        </motion.div>
       )}
     </AnimatePresence>
   );

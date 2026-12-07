@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Download,
@@ -12,23 +13,28 @@ import {
   Loader2,
   UserCheck,
   Database,
+  Building2,
 } from "lucide-react";
 import { Sidebar, Topbar } from "@/components/dashboard";
 import {
   PegawaiTable,
   RelasiKerjaPanel,
   SyncHistoryModal,
+  TambahSyncPegawaiModal,
 } from "@/components/data-pegawai";
+import type { TambahPegawaiTab } from "@/components/data-pegawai/TambahSyncPegawaiModal";
+import { useAuth } from "@/contexts/AuthContext";
 import type { PegawaiItem } from "@/types";
 import {
   fetchPegawaiList,
   updatePegawaiRelasi,
-  createPegawai,
   updatePegawai,
   deletePegawaiBatch,
 } from "@/lib/api";
 
 export default function DataPegawaiPage() {
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === "super_admin";
   const [pegawaiList, setPegawaiList] = useState<PegawaiItem[]>([]);
   const [selectedEmployee, setSelectedEmployee] = useState<PegawaiItem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -40,22 +46,10 @@ export default function DataPegawaiPage() {
   } | null>(null);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [addModalTab, setAddModalTab] = useState<TambahPegawaiTab>("individu");
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState<string>("memuat...");
-
-  // Form state for Tambah Pegawai
-  const [newPegawaiForm, setNewPegawaiForm] = useState({
-    nip: "",
-    nama: "",
-    jabatan: "",
-    unitKerja: "Ditjen Perhubungan Laut",
-    email: "",
-    phone: "",
-    role: "pegawai",
-    password: "password123",
-  });
-  const [isSubmittingNew, setIsSubmittingNew] = useState(false);
 
   // Form state for Edit Pegawai
   const [editPegawaiForm, setEditPegawaiForm] = useState({
@@ -67,6 +61,7 @@ export default function DataPegawaiPage() {
     email: "",
     phone: "",
     role: "pegawai",
+    statusLabels: [] as string[],
     password: "",
   });
   const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
@@ -170,48 +165,7 @@ export default function DataPegawaiPage() {
     }
   };
 
-  // Handle creating new employee
-  const handleCreateEmployee = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newPegawaiForm.nip || !newPegawaiForm.nama || !newPegawaiForm.email) {
-      setNotification({
-        type: "error",
-        message: "NIP, Nama, dan Email wajib diisi.",
-      });
-      return;
-    }
-
-    setIsSubmittingNew(true);
-    try {
-      const created = await createPegawai(newPegawaiForm);
-      setPegawaiList((prev) => [created, ...prev]);
-      setSelectedEmployee(created);
-      setIsAddModalOpen(false);
-      setNewPegawaiForm({
-        nip: "",
-        nama: "",
-        jabatan: "",
-        unitKerja: "Ditjen Perhubungan Laut",
-        email: "",
-        phone: "",
-        role: "pegawai",
-        password: "password123",
-      });
-      setNotification({
-        type: "success",
-        message: `Pegawai ${created.nama} (Role: ${created.role || "pegawai"}) berhasil ditambahkan!`,
-      });
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Gagal menambahkan pegawai.";
-      setNotification({
-        type: "error",
-        message: msg,
-      });
-    } finally {
-      setIsSubmittingNew(false);
-    }
-  };
+  // Handle opening Edit Pegawai modal
 
   const handleOpenEditModal = (emp: PegawaiItem) => {
     setEditPegawaiForm({
@@ -223,6 +177,13 @@ export default function DataPegawaiPage() {
       email: emp.email || "",
       phone: emp.phone || "",
       role: emp.role || "pegawai",
+      statusLabels:
+        emp.statusLabels
+          ? [...emp.statusLabels]
+          : (emp.statusPegawai || "")
+              .split(",")
+              .map((s) => s.trim())
+              .filter((s) => s === "Alumni" || s === "Evaluator"),
       password: "",
     });
     setIsEditModalOpen(true);
@@ -240,15 +201,28 @@ export default function DataPegawaiPage() {
 
     setIsSubmittingEdit(true);
     try {
-      const payload: Record<string, string | undefined> = {
+      const payload: {
+        nama?: string;
+        nip?: string;
+        jabatan?: string;
+        unitKerja?: string;
+        email?: string;
+        phone?: string;
+        role?: string;
+        statusLabels?: string[];
+        password?: string;
+      } = {
         nama: editPegawaiForm.nama,
         nip: editPegawaiForm.nip,
         jabatan: editPegawaiForm.jabatan,
         unitKerja: editPegawaiForm.unitKerja,
         email: editPegawaiForm.email,
         phone: editPegawaiForm.phone,
-        role: editPegawaiForm.role,
+        statusLabels: editPegawaiForm.statusLabels,
       };
+      if (isSuperAdmin) {
+        payload.role = editPegawaiForm.role;
+      }
       if (editPegawaiForm.password) {
         payload.password = editPegawaiForm.password;
       }
@@ -300,27 +274,27 @@ export default function DataPegawaiPage() {
           <AnimatePresence>
             {notification && (
               <motion.div
-                className={`mb-4 p-4 rounded-lg flex items-center justify-between text-sm ${
+                className={`pgw-toast ${
                   notification.type === "success"
-                    ? "bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-                    : "bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
+                    ? "pgw-toast--success"
+                    : "pgw-toast--error"
                 }`}
                 initial={{ opacity: 0, y: -8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
               >
-                <div className="flex items-center gap-2">
+                <div className="pgw-toast-left">
                   {notification.type === "success" ? (
-                    <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400" />
+                    <CheckCircle2 size={16} />
                   ) : (
-                    <AlertCircle size={16} className="text-rose-600 dark:text-rose-400" />
+                    <AlertCircle size={16} />
                   )}
                   <span>{notification.message}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setNotification(null)}
-                  className="text-muted hover:text-foreground"
+                  className="pgw-toast-close"
                 >
                   <X size={14} />
                 </button>
@@ -350,16 +324,27 @@ export default function DataPegawaiPage() {
             </div>
 
             <div className="dash-header-action-btns">
-              <motion.button
-                type="button"
+              <Link
+                href="/riwayat-sync-sik"
                 className="dash-btn-outline"
-                onClick={() => setIsSyncModalOpen(true)}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                title="Buka panel riwayat sinkronisasi & log perubahan SI-K"
+                title="Buka halaman Riwayat Sync SI-K"
               >
                 <Database size={14} className="text-primary-600" aria-hidden="true" />
                 <span>Riwayat Sync SI-K</span>
+              </Link>
+              <motion.button
+                type="button"
+                className="dash-btn-outline"
+                onClick={() => {
+                  setAddModalTab("kantor");
+                  setIsAddModalOpen(true);
+                }}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                title="Sinkronkan pegawai berdasarkan kantor / unit kerja dari SI-K"
+              >
+                <Building2 size={14} aria-hidden="true" />
+                <span>Sync Kantor SI-K</span>
               </motion.button>
               <motion.button
                 type="button"
@@ -395,7 +380,10 @@ export default function DataPegawaiPage() {
               <motion.button
                 type="button"
                 className="dash-btn-primary"
-                onClick={() => setIsAddModalOpen(true)}
+                onClick={() => {
+                  setAddModalTab("individu");
+                  setIsAddModalOpen(true);
+                }}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
               >
@@ -407,20 +395,18 @@ export default function DataPegawaiPage() {
 
           {/* Error Alert with Retry */}
           {error && (
-            <div className="mb-6 p-4 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <AlertCircle size={20} className="text-rose-600" />
+            <div className="pgw-error-banner">
+              <div className="pgw-error-left">
+                <AlertCircle size={20} />
                 <div>
-                  <h4 className="text-sm font-semibold text-rose-900 dark:text-rose-200">
-                    Koneksi Backend Terkendala
-                  </h4>
-                  <p className="text-xs text-rose-700 dark:text-rose-300">{error}</p>
+                  <h4 className="pgw-error-title">Koneksi Backend Terkendala</h4>
+                  <p className="pgw-error-desc">{error}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => loadData()}
-                className="px-3 py-1.5 text-xs font-medium rounded-md bg-rose-600 text-white hover:bg-rose-700 transition"
+                className="pgw-error-retry"
               >
                 Coba Lagi
               </button>
@@ -445,204 +431,55 @@ export default function DataPegawaiPage() {
                   <RelasiKerjaPanel
                     pegawai={selectedEmployee}
                     allPegawai={pegawaiList}
+                    currentUserRole={user?.role}
                     isSaving={isSaving}
                     onClose={() => setSelectedEmployee(null)}
                     onSave={handleSaveRelasi}
                     onEditPegawai={handleOpenEditModal}
+                    onUpdateAccess={async (empId, payload) => {
+                      try {
+                        const updated = await updatePegawai(empId, payload);
+                        setPegawaiList((prev) =>
+                          prev.map((item) => (item.id === updated.id ? updated : item))
+                        );
+                        setSelectedEmployee(updated);
+                        setNotification({
+                          type: "success",
+                          message: `Hak akses & status ${updated.nama} berhasil diperbarui!`,
+                        });
+                      } catch (err: unknown) {
+                        setNotification({
+                          type: "error",
+                          message:
+                            err instanceof Error
+                              ? err.message
+                              : "Gagal memperbarui hak akses / status pegawai.",
+                        });
+                      }
+                    }}
                   />
                 </div>
               )}
             </AnimatePresence>
           </div>
 
-          {/* Modal Tambah Pegawai */}
-          <AnimatePresence>
-            {isAddModalOpen && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-                <motion.div
-                  className="bg-white dark:bg-gray-900 rounded-xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-gray-800"
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                >
-                  <div className="flex items-center justify-between pb-4 border-b border-gray-200 dark:border-gray-800">
-                    <div className="flex items-center gap-2">
-                      <UserCheck size={18} className="text-primary-600" />
-                      <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                        Tambah Pegawai Baru
-                      </h3>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsAddModalOpen(false)}
-                      className="text-gray-400 hover:text-gray-600"
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-
-                  <form onSubmit={handleCreateEmployee} className="mt-4 space-y-3">
-                    <div>
-                      <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                        NIP <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Contoh: 199501012022031001"
-                        value={newPegawaiForm.nip}
-                        onChange={(e) =>
-                          setNewPegawaiForm({ ...newPegawaiForm, nip: e.target.value })
-                        }
-                        className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                        Nama Lengkap <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Contoh: Dr. Budi Santoso, S.T., M.T."
-                        value={newPegawaiForm.nama}
-                        onChange={(e) =>
-                          setNewPegawaiForm({ ...newPegawaiForm, nama: e.target.value })
-                        }
-                        className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                        Jabatan
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Contoh: Analis Kebijakan Ahli Muda"
-                        value={newPegawaiForm.jabatan}
-                        onChange={(e) =>
-                          setNewPegawaiForm({ ...newPegawaiForm, jabatan: e.target.value })
-                        }
-                        className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                        Unit Kerja
-                      </label>
-                      <select
-                        value={newPegawaiForm.unitKerja}
-                        onChange={(e) =>
-                          setNewPegawaiForm({ ...newPegawaiForm, unitKerja: e.target.value })
-                        }
-                        className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                      >
-                        <option value="Ditjen Perhubungan Laut">Ditjen Perhubungan Laut</option>
-                        <option value="BPSDM Perhubungan">BPSDM Perhubungan</option>
-                        <option value="Ditjen Perhubungan Darat">Ditjen Perhubungan Darat</option>
-                        <option value="Ditjen Perhubungan Udara">Ditjen Perhubungan Udara</option>
-                        <option value="Sekretariat Jenderal">Sekretariat Jenderal</option>
-                        <option value="Inspektorat Jenderal">Inspektorat Jenderal</option>
-                      </select>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                          Peran / Role <span className="text-rose-500">*</span>
-                        </label>
-                        <select
-                          value={newPegawaiForm.role}
-                          onChange={(e) =>
-                            setNewPegawaiForm({ ...newPegawaiForm, role: e.target.value })
-                          }
-                          className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                        >
-                          <option value="pegawai">Pegawai</option>
-                          <option value="admin">Administrator</option>
-                          <option value="evaluator">Evaluator (Penilai 360)</option>
-                          <option value="alumni">Alumni Pelatihan</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                          Kata Sandi Awal
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="Default: password123"
-                          value={newPegawaiForm.password}
-                          onChange={(e) =>
-                            setNewPegawaiForm({ ...newPegawaiForm, password: e.target.value })
-                          }
-                          className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 font-mono text-xs"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                        Email Resmi <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="email"
-                        required
-                        placeholder="nama@kemenhub.go.id"
-                        value={newPegawaiForm.email}
-                        onChange={(e) =>
-                          setNewPegawaiForm({ ...newPegawaiForm, email: e.target.value })
-                        }
-                        className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                        Nomor Handphone
-                      </label>
-                      <input
-                        type="tel"
-                        placeholder="+62 812-xxxx-xxxx"
-                        value={newPegawaiForm.phone}
-                        onChange={(e) =>
-                          setNewPegawaiForm({ ...newPegawaiForm, phone: e.target.value })
-                        }
-                        className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                      />
-                    </div>
-
-                    <div className="flex justify-end gap-2 pt-4">
-                      <button
-                        type="button"
-                        onClick={() => setIsAddModalOpen(false)}
-                        className="px-4 py-2 text-xs font-medium rounded-lg border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
-                      >
-                        Batal
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={isSubmittingNew}
-                        className="px-4 py-2 text-xs font-medium rounded-lg bg-primary-600 text-white hover:bg-primary-700 flex items-center gap-1.5"
-                      >
-                        {isSubmittingNew ? (
-                          <>
-                            <Loader2 size={12} className="animate-spin" />
-                            <span>Menyimpan...</span>
-                          </>
-                        ) : (
-                          <span>Simpan Pegawai</span>
-                        )}
-                      </button>
-                    </div>
-                  </form>
-                </motion.div>
-              </div>
-            )}
-          </AnimatePresence>
+          {/* Modal Tambah & Sync Pegawai (1 per 1 SI-K, Sync Kantor, Input Manual) */}
+          <TambahSyncPegawaiModal
+            isOpen={isAddModalOpen}
+            initialTab={addModalTab}
+            isSuperAdmin={isSuperAdmin}
+            triggeredByName={user?.full_name || "Administrator Evaluasi 360"}
+            onClose={() => setIsAddModalOpen(false)}
+            onSuccess={(msg, created) => {
+              setNotification({ type: "success", message: msg });
+              if (created) {
+                setPegawaiList((prev) => [created, ...prev]);
+                setSelectedEmployee(created);
+              } else {
+                loadData(true);
+              }
+            }}
+          />
 
           {/* Modal Edit Pegawai / Akun */}
           <AnimatePresence>
@@ -745,29 +582,57 @@ export default function DataPegawaiPage() {
                           onChange={(e) =>
                             setEditPegawaiForm({ ...editPegawaiForm, role: e.target.value })
                           }
-                          className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                          disabled={!isSuperAdmin}
+                          className="pm-select"
                         >
                           <option value="pegawai">Pegawai</option>
-                          <option value="admin">Administrator</option>
-                          <option value="evaluator">Evaluator (Penilai 360)</option>
-                          <option value="alumni">Alumni Pelatihan</option>
+                          {isSuperAdmin && <option value="admin">Admin</option>}
+                          {isSuperAdmin && <option value="super_admin">Super Admin</option>}
                         </select>
                       </div>
 
                       <div>
                         <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                          Kata Sandi Baru
+                          Status / Label (Opsional, Multi-pilih)
                         </label>
-                        <input
-                          type="password"
-                          placeholder="Kosongkan bila tetap"
-                          value={editPegawaiForm.password}
-                          onChange={(e) =>
-                            setEditPegawaiForm({ ...editPegawaiForm, password: e.target.value })
-                          }
-                          className="w-full mt-1 px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 text-xs"
-                        />
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
+                          {["Alumni", "Evaluator"].map((lbl) => {
+                            const checked = editPegawaiForm.statusLabels.includes(lbl);
+                            return (
+                              <button
+                                key={lbl}
+                                type="button"
+                                onClick={() => {
+                                  setEditPegawaiForm((prev) => ({
+                                    ...prev,
+                                    statusLabels: prev.statusLabels.includes(lbl)
+                                      ? prev.statusLabels.filter((x) => x !== lbl)
+                                      : [...prev.statusLabels, lbl],
+                                  }));
+                                }}
+                                className={`pm-check-pill ${checked ? "checked" : ""}`}
+                              >
+                                <span>{lbl}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
+                        Kata Sandi Baru
+                      </label>
+                      <input
+                        type="password"
+                        placeholder="Kosongkan bila tetap"
+                        value={editPegawaiForm.password}
+                        onChange={(e) =>
+                          setEditPegawaiForm({ ...editPegawaiForm, password: e.target.value })
+                        }
+                        className="pm-input"
+                      />
                     </div>
 
                     <div>

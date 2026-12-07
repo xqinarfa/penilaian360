@@ -66,6 +66,31 @@ func (h *PeriodeHandler) CreatePeriode(c *gin.Context) {
 	response.JSON(c, http.StatusCreated, "Periode created successfully", created)
 }
 
+// GetScheduleRules handles GET /api/v1/periode/schedule-rules
+func (h *PeriodeHandler) GetScheduleRules(c *gin.Context) {
+	rules, err := h.usecase.GetScheduleRules(c.Request.Context())
+	if err != nil {
+		response.HandleDomainError(c, err)
+		return
+	}
+	response.JSON(c, http.StatusOK, "Aturan penjadwalan berhasil dimuat", rules)
+}
+
+// UpdateScheduleRules handles PUT /api/v1/periode/schedule-rules
+func (h *PeriodeHandler) UpdateScheduleRules(c *gin.Context) {
+	var req domain.UpdateScheduleRuleRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Format aturan penjadwalan tidak valid", err.Error())
+		return
+	}
+	updated, err := h.usecase.UpdateScheduleRules(c.Request.Context(), &req)
+	if err != nil {
+		response.HandleDomainError(c, err)
+		return
+	}
+	response.JSON(c, http.StatusOK, "Aturan penjadwalan berhasil disimpan ke database", updated)
+}
+
 // ListAlumni handles GET /api/v1/periode/:id/alumni or /api/v1/alumni
 func (h *PeriodeHandler) ListAlumni(c *gin.Context) {
 	periodeID := c.Param("id")

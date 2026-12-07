@@ -33,51 +33,57 @@ type PegawaiRelasi struct {
 }
 
 type PegawaiItemResponse struct {
-	ID           string       `json:"id"`
-	Nama         string       `json:"nama"`
-	NIP          string       `json:"nip"`
-	Jabatan      string       `json:"jabatan"`
-	UnitKerja    string       `json:"unitKerja"`
-	Role         string       `json:"role"`
-	StatusRelasi StatusRelasi `json:"statusRelasi"`
-	Atasan       string       `json:"atasan"`
-	RekanKerja   []string     `json:"rekanKerja"`
-	Bawahan      []string     `json:"bawahan"`
-	Email        string       `json:"email,omitempty"`
-	Phone        string       `json:"phone,omitempty"`
-	AvatarURL    string       `json:"avatarUrl,omitempty"`
+	ID            string       `json:"id"`
+	Nama          string       `json:"nama"`
+	NIP           string       `json:"nip"`
+	Jabatan       string       `json:"jabatan"`
+	UnitKerja     string       `json:"unitKerja"`
+	Role          string       `json:"role"`
+	StatusPegawai string       `json:"statusPegawai"`
+	StatusLabels  []string     `json:"statusLabels"`
+	StatusRelasi  StatusRelasi `json:"statusRelasi"`
+	Atasan        string       `json:"atasan"`
+	RekanKerja    []string     `json:"rekanKerja"`
+	Bawahan       []string     `json:"bawahan"`
+	Email         string       `json:"email,omitempty"`
+	Phone         string       `json:"phone,omitempty"`
+	AvatarURL     string       `json:"avatarUrl,omitempty"`
 }
 
 type CreatePegawaiRequest struct {
-	NIP       string `json:"nip" validate:"required"`
-	Nama      string `json:"nama" validate:"required"`
-	Jabatan   string `json:"jabatan" validate:"required"`
-	UnitKerja string `json:"unitKerja" validate:"required"`
-	Email     string `json:"email" validate:"required,email"`
-	Phone     string `json:"phone"`
-	Role      string `json:"role"`
-	Password  string `json:"password"`
+	NIP           string   `json:"nip" validate:"required"`
+	Nama          string   `json:"nama" validate:"required"`
+	Jabatan       string   `json:"jabatan" validate:"required"`
+	UnitKerja     string   `json:"unitKerja" validate:"required"`
+	Email         string   `json:"email" validate:"required,email"`
+	Phone         string   `json:"phone"`
+	Role          string   `json:"role"`
+	StatusPegawai string   `json:"statusPegawai"`
+	StatusLabels  []string `json:"statusLabels,omitempty"`
+	Password      string   `json:"password"`
 }
 
 type UpdatePegawaiRequest struct {
-	Nama      string `json:"nama,omitempty"`
-	NIP       string `json:"nip,omitempty"`
-	Jabatan   string `json:"jabatan,omitempty"`
-	UnitKerja string `json:"unitKerja,omitempty"`
-	Email     string `json:"email,omitempty"`
-	Phone     string `json:"phone,omitempty"`
-	Role      string `json:"role,omitempty"`
-	Password  string `json:"password,omitempty"`
-	IsActive  *bool  `json:"isActive,omitempty"`
+	Nama          string    `json:"nama,omitempty"`
+	NIP           string    `json:"nip,omitempty"`
+	Jabatan       string    `json:"jabatan,omitempty"`
+	UnitKerja     string    `json:"unitKerja,omitempty"`
+	Email         string    `json:"email,omitempty"`
+	Phone         string    `json:"phone,omitempty"`
+	Role          string    `json:"role,omitempty"`
+	StatusPegawai *string   `json:"statusPegawai,omitempty"`
+	StatusLabels  *[]string `json:"statusLabels,omitempty"`
+	Password      string    `json:"password,omitempty"`
+	IsActive      *bool     `json:"isActive,omitempty"`
 }
 
 type UpdateRelasiRequest struct {
-	AtasanID    *uuid.UUID  `json:"atasanId,omitempty"`
-	RekanIDs    []uuid.UUID `json:"rekanIds,omitempty"`
-	BawahanIDs  []uuid.UUID `json:"bawahanIds,omitempty"`
-	Atasan      string      `json:"atasan,omitempty"`
-	RekanKerja  []string    `json:"rekanKerja,omitempty"`
-	Bawahan     []string    `json:"bawahan,omitempty"`
+	AtasanID   *uuid.UUID  `json:"atasanId,omitempty"`
+	RekanIDs   []uuid.UUID `json:"rekanIds,omitempty"`
+	BawahanIDs []uuid.UUID `json:"bawahanIds,omitempty"`
+	Atasan     string      `json:"atasan,omitempty"`
+	RekanKerja []string    `json:"rekanKerja,omitempty"`
+	Bawahan    []string    `json:"bawahan,omitempty"`
 }
 
 type SyncChangeLogItem struct {
@@ -130,4 +136,3 @@ type PegawaiUsecase interface {
 	GetSyncHistory(ctx context.Context) ([]SIKSyncHistoryItem, error)
 	TriggerSyncSIK(ctx context.Context, triggeredBy string) (*SIKSyncHistoryItem, error)
 }
-

@@ -3,10 +3,12 @@ package http
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/kalanara/evaluasi360-backend/internal/modules/pegawai/domain"
+	"github.com/kalanara/evaluasi360-backend/internal/platform/middleware"
 	"github.com/kalanara/evaluasi360-backend/pkg/response"
 	"github.com/kalanara/evaluasi360-backend/pkg/validator"
 )
@@ -95,6 +97,17 @@ func (h *PegawaiHandler) CreatePegawai(c *gin.Context) {
 		return
 	}
 
+	// Only super_admin may assign admin or super_admin roles
+	targetRole := strings.ToLower(strings.TrimSpace(req.Role))
+	if targetRole == "admin" || targetRole == "super_admin" {
+		callerRole, _ := c.Get(middleware.ContextRoleKey)
+		callerRoleStr, _ := callerRole.(string)
+		if !strings.EqualFold(callerRoleStr, "super_admin") {
+			response.Error(c, http.StatusForbidden, "FORBIDDEN", "Hanya Super Admin yang dapat menetapkan peran Admin atau Super Admin", nil)
+			return
+		}
+	}
+
 	created, err := h.usecase.CreatePegawai(c.Request.Context(), &req)
 	if err != nil {
 		response.HandleDomainError(c, err)
@@ -117,6 +130,27 @@ func (h *PegawaiHandler) UpdatePegawai(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Invalid request body", err.Error())
 		return
+	}
+
+	// Enforce role & status permissions
+	callerRoleVal, _ := c.Get(middleware.ContextRoleKey)
+	callerRole, _ := callerRoleVal.(string)
+
+	targetRole := strings.ToLower(strings.TrimSpace(req.Role))
+	if targetRole != "" {
+		existing, _ := h.usecase.GetPegawai(c.Request.Context(), id)
+		isRoleChanging := existing == nil || !strings.EqualFold(existing.Role, targetRole)
+		if isRoleChanging && !strings.EqualFold(callerRole, "super_admin") {
+			response.Error(c, http.StatusForbidden, "FORBIDDEN", "Hanya Super Admin yang dapat mengubah peran menjadi Admin atau Super Admin", nil)
+			return
+		}
+	}
+
+	if (req.StatusLabels != nil || req.StatusPegawai != nil) && callerRole != "" {
+		if !strings.EqualFold(callerRole, "super_admin") && !strings.EqualFold(callerRole, "admin") {
+			response.Error(c, http.StatusForbidden, "FORBIDDEN", "Hanya Admin atau Super Admin yang dapat mengubah status Alumni/Evaluator", nil)
+			return
+		}
 	}
 
 	updated, err := h.usecase.UpdatePegawai(c.Request.Context(), id, &req)

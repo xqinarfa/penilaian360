@@ -54,3 +54,11 @@ func (u *periodeUsecase) GetPenilaianTertunda(ctx context.Context) ([]domain.Pen
 	return u.repo.ListPenilaianTertunda(ctx)
 }
 
+func (u *periodeUsecase) GetScheduleRules(ctx context.Context) (*domain.ScheduleRule, error) {
+	return u.repo.GetScheduleRules(ctx)
+}
+
+func (u *periodeUsecase) UpdateScheduleRules(ctx context.Context, req *domain.UpdateScheduleRuleRequest) (*domain.ScheduleRule, error) {
+	return u.repo.UpdateScheduleRules(ctx, req)
+}
+

@@ -19,6 +19,14 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "Penilaian 360 - PPSDM Aparatur Perhubungan",
   description: "Platform Evaluasi Pasca Pelatihan ASN Kementerian Perhubungan Republik Indonesia",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/assets/fb8f4abf05d878488d8ebc06ad9d8f0f6f6320c7.png", type: "image/png" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: "/assets/fb8f4abf05d878488d8ebc06ad9d8f0f6f6320c7.png",
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

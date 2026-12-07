@@ -301,38 +301,61 @@ export default function PegawaiTable({
 
                       <td>
                         <div className="dash-cell-employee">
-                          <div className="flex items-center gap-1.5 flex-wrap">
+                          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                             <span className="dash-emp-name">{emp.nama}</span>
                             {emp.role && (
                               <span
                                 style={{
                                   fontSize: "0.65rem",
-                                  fontWeight: 600,
-                                  padding: "1px 6px",
+                                  fontWeight: 700,
+                                  padding: "1px 7px",
                                   borderRadius: "9999px",
                                   textTransform: "uppercase",
                                   letterSpacing: "0.025em",
                                   background:
-                                    emp.role === "admin"
+                                    emp.role === "super_admin"
+                                      ? "#fae8ff"
+                                      : emp.role === "admin"
                                       ? "#fee2e2"
-                                      : emp.role === "alumni"
-                                      ? "#e0e7ff"
-                                      : emp.role === "evaluator"
-                                      ? "#fef3c7"
                                       : "#f1f5f9",
                                   color:
-                                    emp.role === "admin"
+                                    emp.role === "super_admin"
+                                      ? "#86198f"
+                                      : emp.role === "admin"
                                       ? "#991b1b"
-                                      : emp.role === "alumni"
-                                      ? "#3730a3"
-                                      : emp.role === "evaluator"
-                                      ? "#92400e"
                                       : "#475569",
                                 }}
                               >
-                                {emp.role}
+                                {emp.role === "super_admin"
+                                  ? "Super Admin"
+                                  : emp.role === "admin"
+                                  ? "Admin"
+                                  : "Pegawai"}
                               </span>
                             )}
+                            {(emp.statusLabels
+                              ? emp.statusLabels
+                              : (emp.statusPegawai || "")
+                                  .split(",")
+                                  .map((s) => s.trim())
+                                  .filter((s) => s === "Alumni" || s === "Evaluator")
+                            ).map((lbl) => (
+                              <span
+                                key={lbl}
+                                style={{
+                                  fontSize: "0.65rem",
+                                  fontWeight: 600,
+                                  padding: "1px 7px",
+                                  borderRadius: "9999px",
+                                  background:
+                                    lbl === "Alumni" ? "#e0e7ff" : "#fef3c7",
+                                  color:
+                                    lbl === "Alumni" ? "#3730a3" : "#92400e",
+                                }}
+                              >
+                                {lbl}
+                              </span>
+                            ))}
                           </div>
                           <span className="dash-emp-nip mono-font">{emp.nip || "-"}</span>
                         </div>

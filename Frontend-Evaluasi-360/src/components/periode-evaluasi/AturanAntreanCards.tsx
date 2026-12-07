@@ -14,13 +14,34 @@ import {
   Info,
 } from "lucide-react";
 import { KmsFailedModal } from "@/components/dashboard";
+import type { ScheduleRulesData } from "@/lib/api";
 
 interface AturanAntreanCardsProps {
+  scheduleRules?: ScheduleRulesData | null;
   onOpenScheduleModal?: () => void;
 }
 
-export default function AturanAntreanCards({ onOpenScheduleModal }: AturanAntreanCardsProps) {
+export default function AturanAntreanCards({
+  scheduleRules,
+  onOpenScheduleModal,
+}: AturanAntreanCardsProps) {
   const [isKmsModalOpen, setIsKmsModalOpen] = useState(false);
+
+  const autoEnabled = scheduleRules ? scheduleRules.autoScheduleEnabled : true;
+  const delayDays = scheduleRules?.delayDaysAfterLms ?? 90;
+  const prepDays = scheduleRules?.prepDays ?? 7;
+  const durationDays = scheduleRules?.durationDays ?? 21;
+  const minRekan = scheduleRules?.minRekanThreshold ?? 2;
+  const remindersLabel =
+    scheduleRules && scheduleRules.reminders?.length > 0
+      ? scheduleRules.reminders.join(", ")
+      : "H-7, H-3, H-1";
+  const channelLabel =
+    scheduleRules?.channel === "email"
+      ? "Email Dinas"
+      : scheduleRules?.channel === "wa"
+      ? "WhatsApp"
+      : "Email & WhatsApp";
 
   return (
     <>
@@ -58,37 +79,43 @@ export default function AturanAntreanCards({ onOpenScheduleModal }: AturanAntrea
           {/* Rules Key-Value List */}
           <dl className="dash-rules-table">
             <div className="dash-rules-row">
-              <dt className="dash-rules-key">Dasar jatuh tempo</dt>
-              <dd className="dash-rules-val">Tanggal terakhir LMS / KMS</dd>
+              <dt className="dash-rules-key">Penjadwalan otomatis</dt>
+              <dd className="dash-rules-val">
+                <span className="dash-rules-tag">
+                  {autoEnabled ? "Aktif (Pasca Lulus LMS)" : "Nonaktif (Manual)"}
+                </span>
+              </dd>
             </div>
             <div className="dash-rules-row">
-              <dt className="dash-rules-key">Bulan tunda</dt>
+              <dt className="dash-rules-key">Jeda pasca lulus LMS</dt>
               <dd className="dash-rules-val">
-                <span className="dash-rules-tag">6 bulan</span>
+                <span className="dash-rules-tag">{delayDays} hari</span>
               </dd>
             </div>
             <div className="dash-rules-row">
               <dt className="dash-rules-key">Hari persiapan</dt>
               <dd className="dash-rules-val">
-                <span className="dash-rules-tag">7 hari</span>
+                <span className="dash-rules-tag">{prepDays} hari</span>
               </dd>
             </div>
             <div className="dash-rules-row">
               <dt className="dash-rules-key">Masa pengisian</dt>
               <dd className="dash-rules-val">
-                <span className="dash-rules-tag">21 hari</span>
+                <span className="dash-rules-tag">{durationDays} hari</span>
               </dd>
             </div>
             <div className="dash-rules-row">
               <dt className="dash-rules-key">Pengingat otomatis</dt>
               <dd className="dash-rules-val">
-                <span className="dash-rules-tag">Hari ke-3, 7, 14</span>
+                <span className="dash-rules-tag">{remindersLabel}</span>
               </dd>
             </div>
             <div className="dash-rules-row">
-              <dt className="dash-rules-key">Eskalasi ke admin</dt>
+              <dt className="dash-rules-key">Ambang rekan &amp; kanal</dt>
               <dd className="dash-rules-val">
-                <span className="dash-rules-tag">Hari ke-18</span>
+                <span className="dash-rules-tag">
+                  Min. {minRekan} rekan · {channelLabel}
+                </span>
               </dd>
             </div>
           </dl>
@@ -98,6 +125,21 @@ export default function AturanAntreanCards({ onOpenScheduleModal }: AturanAntrea
             <Info size={14} className="text-blue shrink-0" />
             <span>
               Dieksekusi otomatis oleh <strong>daemon scheduler PPSDMAP</strong> setiap pukul 03.00 WIB.
+              {scheduleRules?.updatedAt && (
+                <>
+                  {" "}Terakhir disimpan:{" "}
+                  <strong>
+                    {new Date(scheduleRules.updatedAt).toLocaleString("id-ID", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </strong>
+                  .
+                </>
+              )}
             </span>
           </div>
         </motion.div>

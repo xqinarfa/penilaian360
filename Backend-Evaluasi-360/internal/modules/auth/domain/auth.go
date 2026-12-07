@@ -38,7 +38,7 @@ type RegisterInput struct {
 	Jabatan   string              `json:"jabatan"`
 	UnitKerja string              `json:"unit_kerja"`
 	Phone     string              `json:"phone"`
-	Role      userdomain.UserRole `json:"role" validate:"omitempty,oneof=admin pegawai evaluator alumni"`
+	Role      userdomain.UserRole `json:"role" validate:"omitempty,oneof=super_admin admin pegawai evaluator alumni"`
 }
 
 // LoginInput represents credentials for user authentication (NIP or Email).

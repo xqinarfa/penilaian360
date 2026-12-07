@@ -30,6 +30,11 @@ import (
 	periodedelivery "github.com/kalanara/evaluasi360-backend/internal/modules/periode/delivery/http"
 	perioderepo "github.com/kalanara/evaluasi360-backend/internal/modules/periode/repository"
 	periodeusecase "github.com/kalanara/evaluasi360-backend/internal/modules/periode/usecase"
+	sikdelivery "github.com/kalanara/evaluasi360-backend/internal/modules/sik/delivery/http"
+	sikrepo "github.com/kalanara/evaluasi360-backend/internal/modules/sik/repository"
+	sikusecase "github.com/kalanara/evaluasi360-backend/internal/modules/sik/usecase"
+	systemdelivery "github.com/kalanara/evaluasi360-backend/internal/modules/system/delivery/http"
+	systemrepo "github.com/kalanara/evaluasi360-backend/internal/modules/system/repository"
 	userdelivery "github.com/kalanara/evaluasi360-backend/internal/modules/user/delivery/http"
 	userrepo "github.com/kalanara/evaluasi360-backend/internal/modules/user/repository"
 	userusecase "github.com/kalanara/evaluasi360-backend/internal/modules/user/usecase"
@@ -106,6 +111,8 @@ func main() {
 	periodeRepository := perioderepo.NewGormPeriodeRepository(db.GormDB)
 	penilaianRepository := penilaianrepo.NewGormPenilaianRepository(db.GormDB)
 	laporanRepository := laporanrepo.NewGormLaporanRepository(db.GormDB)
+	sikRepository := sikrepo.NewGormSIKRepository(db.GormDB)
+	systemRepository := systemrepo.NewGormSystemRepository(db.GormDB)
 
 	// 10. Wire Usecases
 	userUsecaseInstance := userusecase.NewUserUsecase(userRepository)
@@ -115,6 +122,7 @@ func main() {
 	periodeUsecaseInstance := periodeusecase.NewPeriodeUsecase(periodeRepository)
 	penilaianUsecaseInstance := penilaianusecase.NewPenilaianUsecase(penilaianRepository, natsClient)
 	laporanUsecaseInstance := laporanusecase.NewLaporanUsecase(laporanRepository)
+	sikUsecaseInstance := sikusecase.NewSIKUsecase(sikRepository, cfg.SIK)
 
 	// 11. Wire Handlers
 	healthHandler := healthdelivery.NewHealthHandler(db, redisClient)
@@ -125,6 +133,8 @@ func main() {
 	periodeHandler := periodedelivery.NewPeriodeHandler(periodeUsecaseInstance, customValidator)
 	penilaianHandler := penilaiandelivery.NewPenilaianHandler(penilaianUsecaseInstance, customValidator)
 	laporanHandler := laporandelivery.NewLaporanHandler(laporanUsecaseInstance)
+	sikHandler := sikdelivery.NewSIKHandler(sikUsecaseInstance)
+	systemHandler := systemdelivery.NewSystemHandler(systemRepository)
 
 	// 12. Setup Router
 	router := apphttp.SetupRouter(&apphttp.RouterConfig{
@@ -139,6 +149,8 @@ func main() {
 		PeriodeHandler:   periodeHandler,
 		PenilaianHandler: penilaianHandler,
 		LaporanHandler:   laporanHandler,
+		SIKHandler:       sikHandler,
+		SystemHandler:    systemHandler,
 	})
 
 	// 13. HTTP Server configuration

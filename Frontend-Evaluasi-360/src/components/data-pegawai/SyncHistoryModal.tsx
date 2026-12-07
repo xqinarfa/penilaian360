@@ -15,9 +15,16 @@ import {
   ChevronRight,
   Loader2,
   FileText,
+  Building2,
 } from "lucide-react";
 import type { SIKSyncHistoryItem } from "@/types";
-import { fetchSyncHistory, triggerSyncSIK } from "@/lib/api";
+import {
+  fetchSyncHistory,
+  fetchSIKUnitKerja,
+  syncSIKInstansi,
+  syncSIKPegawai,
+  type RefUnitKerjaItem,
+} from "@/lib/api";
 
 interface SyncHistoryModalProps {
   isOpen: boolean;
@@ -31,17 +38,25 @@ export default function SyncHistoryModal({
   onSyncSuccess,
 }: SyncHistoryModalProps) {
   const [historyList, setHistoryList] = useState<SIKSyncHistoryItem[]>([]);
+  const [unitList, setUnitList] = useState<RefUnitKerjaItem[]>([]);
+  const [selectedUnitKode, setSelectedUnitKode] = useState<string>("008006000000000");
   const [isLoading, setIsLoading] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isSyncingInstansi, setIsSyncingInstansi] = useState(false);
   const [expandedSyncId, setExpandedSyncId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const loadHistory = async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await fetchSyncHistory();
+      const [data, units] = await Promise.all([
+        fetchSyncHistory(),
+        fetchSIKUnitKerja().catch(() => []),
+      ]);
       setHistoryList(data);
+      setUnitList(units);
       if (data.length > 0 && !expandedSyncId) {
         setExpandedSyncId(data[0].id);
       }
@@ -59,13 +74,33 @@ export default function SyncHistoryModal({
     }
   }, [isOpen]);
 
+  const handleSyncInstansi = async () => {
+    setIsSyncingInstansi(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const res = await syncSIKInstansi("Administrator PPSDMAP");
+      setSuccessMsg(res.message);
+      await loadHistory();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal sinkronisasi instansi dari SI-K";
+      setError(msg);
+    } finally {
+      setIsSyncingInstansi(false);
+    }
+  };
+
   const handleTriggerSync = async () => {
     setIsSyncing(true);
     setError(null);
+    setSuccessMsg(null);
     try {
-      const result = await triggerSyncSIK("Administrator PPSDMAP");
-      setHistoryList((prev) => [result, ...prev]);
-      setExpandedSyncId(result.id);
+      const res = await syncSIKPegawai({
+        unit_kerja_ids: selectedUnitKode ? [selectedUnitKode] : undefined,
+        triggered_by: "Administrator PPSDMAP",
+      });
+      setSuccessMsg(res.message);
+      await loadHistory();
       if (onSyncSuccess) onSyncSuccess();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal melakukan sinkronisasi SI-K";
@@ -113,12 +148,21 @@ export default function SyncHistoryModal({
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={handleSyncInstansi}
+              disabled={isSyncingInstansi || isSyncing}
+              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-blue-200 bg-white hover:bg-blue-50 text-blue-700 flex items-center gap-1.5 shadow-sm transition disabled:opacity-50"
+            >
+              <Building2 size={13} className={isSyncingInstansi ? "animate-pulse" : ""} />
+              <span>{isSyncingInstansi ? "Sync Instansi..." : "Sync Instansi"}</span>
+            </button>
+            <button
+              type="button"
               onClick={handleTriggerSync}
-              disabled={isSyncing}
+              disabled={isSyncing || isSyncingInstansi}
               className="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-primary-600 hover:bg-primary-700 text-white flex items-center gap-1.5 shadow-sm transition disabled:opacity-50"
             >
               <RefreshCw size={13} className={isSyncing ? "animate-spin" : ""} />
-              <span>{isSyncing ? "Menyinkronkan..." : "Sinkronkan Sekarang"}</span>
+              <span>{isSyncing ? "Sync Pegawai..." : "Sync Pegawai"}</span>
             </button>
             <button
               type="button"
@@ -129,6 +173,35 @@ export default function SyncHistoryModal({
               <X size={18} />
             </button>
           </div>
+        </div>
+
+        {/* Unit Kerja / Instansi Selector Bar */}
+        <div className="px-6 py-3 bg-blue-50/40 dark:bg-gray-800/60 border-b border-gray-200 dark:border-gray-800 flex flex-wrap items-center gap-3 text-xs">
+          <label className="font-semibold text-gray-700 dark:text-gray-300 shrink-0">
+            Target Unit Kerja / Instansi ({unitList.length}):
+          </label>
+          <select
+            value={selectedUnitKode}
+            onChange={(e) => setSelectedUnitKode(e.target.value)}
+            className="flex-1 min-w-[260px] px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500"
+          >
+            {unitList.length === 0 ? (
+              <option value="008006000000000">
+                Pusat Pengembangan Sumber Daya Manusia Aparatur Perhubungan (008006000000000)
+              </option>
+            ) : (
+              unitList.map((u) => (
+                <option key={u.id} value={u.kode}>
+                  {u.nama} — {u.satuan_kerja_nama} ({u.total_pegawai} pegawai)
+                </option>
+              ))
+            )}
+          </select>
+          {successMsg && (
+            <span className="text-emerald-700 dark:text-emerald-400 font-medium flex items-center gap-1">
+              <CheckCircle2 size={14} /> {successMsg}
+            </span>
+          )}
         </div>
 
         {/* Overview Metric Bar */}

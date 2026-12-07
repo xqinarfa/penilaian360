@@ -91,3 +91,22 @@ func RequireRoles(allowedRoles ...string) gin.HandlerFunc {
 	}
 }
 
+// OptionalAuth parses the Bearer JWT token if present and injects user claims into context without rejecting unauthenticated calls.
+func OptionalAuth(jwtService authdomain.JWTService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		authHeader := c.GetHeader("Authorization")
+		if authHeader != "" {
+			parts := strings.SplitN(authHeader, " ", 2)
+			if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
+				if claims, err := jwtService.ValidateToken(parts[1]); err == nil && claims != nil {
+					c.Set(ContextClaimsKey, claims)
+					c.Set(ContextUserIDKey, claims.UserID)
+					c.Set(ContextRoleKey, string(claims.Role))
+					c.Set(ContextNIPKey, claims.NIP)
+				}
+			}
+		}
+		c.Next()
+	}
+}
+

@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/caarlos0/env/v11"
@@ -20,6 +21,7 @@ type Config struct {
 	JWT       JWTConfig
 	RateLimit RateLimitConfig
 	SSO       SSOConfig
+	SIK       SIKConfig
 }
 
 type AppConfig struct {
@@ -122,6 +124,12 @@ type SSOConfig struct {
 	FrontendURL       string `env:"FRONTEND_URL" envDefault:"http://localhost:3000"`
 }
 
+type SIKConfig struct {
+	BaseURL  string `env:"SIK_BASE_URL" envDefault:"https://sik.dephub.go.id:443/api/index.php/soap_services/sik_api"`
+	Username string `env:"SIK_USERNAME" envDefault:"N3wPres3nsiApp5"`
+	Password string `env:"SIK_PASSWORD" envDefault:"CBlv1iA#VZa4tm6F895W3IcP7Qw$HLbfxjEkR@SKzMJTGUugqo"`
+}
+
 func Load() (*Config, error) {
 	if err := godotenv.Load(); err != nil {
 		slog.Debug(".env file not found or failed to load, proceeding with system environment")
@@ -135,6 +143,10 @@ func Load() (*Config, error) {
 	if len(cfg.JWT.SecretKey) < 32 {
 		return nil, fmt.Errorf("JWT_SECRET_KEY must be at least 32 characters long for security compliance")
 	}
+
+	cfg.SIK.BaseURL = strings.Trim(cfg.SIK.BaseURL, "'\"")
+	cfg.SIK.Username = strings.Trim(cfg.SIK.Username, "'\"")
+	cfg.SIK.Password = strings.Trim(cfg.SIK.Password, "'\"")
 
 	return cfg, nil
 }
