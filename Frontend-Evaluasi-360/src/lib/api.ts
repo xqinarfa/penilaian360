@@ -14,6 +14,13 @@ import type {
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8081/api/v1";
 
+function buildApiUrl(path: string, params?: URLSearchParams): string {
+  const base = API_BASE_URL.replace(/\/$/, "");
+  const cleanPath = path.startsWith("/") ? path : `/${path}`;
+  const qs = params ? params.toString() : "";
+  return qs ? `${base}${cleanPath}?${qs}` : `${base}${cleanPath}`;
+}
+
 interface ApiResponse<T> {
   success: boolean;
   message: string;
@@ -171,18 +178,18 @@ export async function fetchPegawaiList(params?: {
   limit?: number;
   offset?: number;
 }): Promise<{ items: PegawaiItem[]; total: number }> {
-  const url = new URL(`${API_BASE_URL}/pegawai`);
-  if (params?.search) url.searchParams.set("search", params.search);
+  const searchParams = new URLSearchParams();
+  if (params?.search) searchParams.set("search", params.search);
   if (params?.unitKerja && params.unitKerja !== "Semua unit kerja") {
-    url.searchParams.set("unitKerja", params.unitKerja);
+    searchParams.set("unitKerja", params.unitKerja);
   }
   if (params?.statusRelasi && params.statusRelasi !== "Semua status") {
-    url.searchParams.set("statusRelasi", params.statusRelasi);
+    searchParams.set("statusRelasi", params.statusRelasi);
   }
-  if (params?.limit) url.searchParams.set("limit", params.limit.toString());
-  if (params?.offset) url.searchParams.set("offset", params.offset.toString());
+  if (params?.limit) searchParams.set("limit", params.limit.toString());
+  if (params?.offset) searchParams.set("offset", params.offset.toString());
 
-  const res = await fetch(url.toString(), {
+  const res = await fetch(buildApiUrl("/pegawai", searchParams), {
     method: "GET",
     headers: {
       "Content-Type": "application/json",
@@ -469,12 +476,12 @@ export async function createPelatihan(payload: {
 }
 
 export async function fetchFokusList(pelatihanId?: string): Promise<FokusItem[]> {
-  const url = new URL(`${API_BASE_URL}/instrumen/fokus`);
+  const searchParams = new URLSearchParams();
   if (pelatihanId) {
-    url.searchParams.set("pelatihanId", pelatihanId);
+    searchParams.set("pelatihanId", pelatihanId);
   }
 
-  const res = await fetch(url.toString(), {
+  const res = await fetch(buildApiUrl("/instrumen/fokus", searchParams), {
     method: "GET",
     headers: {
       "Content-Type": "application/json",
@@ -701,12 +708,12 @@ export async function createPeriode(payload: {
 }
 
 export async function fetchAlumniList(periodeId?: string): Promise<AlumniItem[]> {
-  const url = new URL(`${API_BASE_URL}/alumni`);
+  const searchParams = new URLSearchParams();
   if (periodeId) {
-    url.searchParams.set("periodeId", periodeId);
+    searchParams.set("periodeId", periodeId);
   }
 
-  const res = await fetch(url.toString(), {
+  const res = await fetch(buildApiUrl("/alumni", searchParams), {
     method: "GET",
     headers: {
       "Content-Type": "application/json",
@@ -775,10 +782,10 @@ export async function batalkanPenugasan(
   penugasanId: string,
   alasan?: string
 ): Promise<void> {
-  const url = new URL(`${API_BASE_URL}/penugasan/${penugasanId}`);
-  if (alasan) url.searchParams.set("alasan", alasan);
+  const searchParams = new URLSearchParams();
+  if (alasan) searchParams.set("alasan", alasan);
 
-  const res = await fetch(url.toString(), {
+  const res = await fetch(buildApiUrl(`/penugasan/${penugasanId}`, searchParams), {
     method: "DELETE",
     headers: {
       "Content-Type": "application/json",
