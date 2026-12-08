@@ -30,8 +30,14 @@ func (h *LaporanHandler) GetDashboardMetrics(c *gin.Context) {
 
 // GetRekap handles GET /api/v1/laporan/rekap
 func (h *LaporanHandler) GetRekap(c *gin.Context) {
-	periodeID := c.Query("periodeId")
-	rekap, err := h.usecase.GetRekap(c.Request.Context(), periodeID)
+	filter := domain.RekapFilter{
+		PeriodeID: c.Query("periodeId"),
+		Pelatihan: c.Query("pelatihan"),
+		Tahun:     c.Query("tahun"),
+		UnitKerja: c.Query("unitKerja"),
+		Search:    c.Query("search"),
+	}
+	rekap, err := h.usecase.GetRekap(c.Request.Context(), filter)
 	if err != nil {
 		response.HandleDomainError(c, err)
 		return
@@ -51,4 +57,3 @@ func (h *LaporanHandler) GetDetailIndividu(c *gin.Context) {
 
 	response.JSON(c, http.StatusOK, "Detail individu retrieved successfully", data)
 }
-

@@ -117,9 +117,13 @@ function PeriodeEvaluasiContent() {
     setPeriodeList((prev) => [newPeriode, ...prev]);
     setNotification({
       type: "success",
-      message: `Periode "${newPeriode.nama}" berhasil dibuat dan tersimpan di database!`,
+      message:
+        newPeriode.alumniCount > 0
+          ? `Periode "${newPeriode.nama}" berhasil dibuat (${newPeriode.alumniCount} alumni) dan tugas penilai telah diterbitkan ke Penilaian Aktif!`
+          : `Periode "${newPeriode.nama}" berhasil dibuat dan tersimpan di database!`,
     });
     loadPeriodeData();
+    loadTertundaData();
   };
 
   const handleSendReminder = async (penugasanId: string) => {

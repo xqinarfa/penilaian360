@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { X, Check, AlertTriangle, ChevronDown, Loader2, Search, Shield, Lock } from "lucide-react";
+import { X, Check, AlertTriangle, ChevronDown, Loader2, Search, Shield, Lock, RefreshCw, KeyRound, Pencil } from "lucide-react";
 import type { PegawaiItem } from "@/types";
 import { checkAtasanSIK, type SIKAtasanCandidate } from "@/lib/api";
 
@@ -11,9 +11,13 @@ interface RelasiKerjaPanelProps {
   allPegawai?: PegawaiItem[];
   currentUserRole?: string;
   isSaving?: boolean;
+  isSyncingPegawai?: boolean;
+  isResettingPassword?: boolean;
   onClose: () => void;
   onSave: (updated: PegawaiItem) => void;
   onEditPegawai?: (emp: PegawaiItem) => void;
+  onSyncPegawai?: (emp: PegawaiItem) => void;
+  onResetPassword?: (emp: PegawaiItem) => void;
   onUpdateAccess?: (
     empId: string,
     payload: { role?: string; statusLabels?: string[] }
@@ -27,9 +31,13 @@ export default function RelasiKerjaPanel({
   allPegawai = [],
   currentUserRole = "",
   isSaving = false,
+  isSyncingPegawai = false,
+  isResettingPassword = false,
   onClose,
   onSave,
   onEditPegawai,
+  onSyncPegawai,
+  onResetPassword,
   onUpdateAccess,
 }: RelasiKerjaPanelProps) {
   const [atasan, setAtasan] = useState("");
@@ -184,38 +192,144 @@ export default function RelasiKerjaPanel({
       {/* Body Formulir */}
       <div className="dash-relasi-body">
         {/* Ringkasan Profil Pegawai Terpilih */}
-        <div className="dash-relasi-profile">
-          <div className="dash-relasi-avatar" aria-hidden="true">
-            {initials}
-          </div>
-          <div className="dash-relasi-info flex-1">
-            <div className="flex items-center justify-between">
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 10,
+            paddingBottom: 12,
+            borderBottom: "1px solid #f1f5f9",
+          }}
+        >
+          <div className="dash-relasi-profile">
+            <div className="dash-relasi-avatar" aria-hidden="true">
+              {initials}
+            </div>
+            <div className="dash-relasi-info">
               <span className="dash-relasi-name">{pegawai.nama}</span>
+              <span className="dash-relasi-role">
+                {pegawai.nip || "-"} ·{" "}
+                <strong style={{ textTransform: "uppercase", color: "#334155" }}>
+                  {pegawai.role === "super_admin"
+                    ? "Super Admin"
+                    : pegawai.role === "admin"
+                    ? "Admin"
+                    : "Pegawai"}
+                </strong>
+                {selectedStatuses.length > 0 && (
+                  <> · <span>{selectedStatuses.join(", ")}</span></>
+                )}
+              </span>
+              <span
+                style={{
+                  fontSize: "11.5px",
+                  color: "#64748b",
+                  lineHeight: 1.35,
+                  wordBreak: "break-word",
+                }}
+              >
+                {pegawai.unitKerja || "-"}
+              </span>
+            </div>
+          </div>
+
+          {/* Aksi Cepat Pegawai (Responsive Grid) */}
+          {(onEditPegawai || onSyncPegawai || onResetPassword) && (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(92px, 1fr))",
+                gap: 6,
+                width: "100%",
+              }}
+            >
               {onEditPegawai && (
                 <button
                   type="button"
                   onClick={() => onEditPegawai(pegawai)}
-                  className="text-xs font-medium text-primary-600 hover:text-primary-700 bg-primary-50 px-2 py-0.5 rounded border border-primary-200"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 5,
+                    height: 32,
+                    padding: "0 8px",
+                    fontSize: "11.5px",
+                    fontWeight: 600,
+                    borderRadius: 8,
+                    border: "1px solid #cbd5e1",
+                    background: "#ffffff",
+                    color: "#334155",
+                    cursor: "pointer",
+                    whiteSpace: "nowrap",
+                  }}
                 >
-                  Edit Data
+                  <Pencil size={12} />
+                  <span>Edit Data</span>
+                </button>
+              )}
+              {onSyncPegawai && (
+                <button
+                  type="button"
+                  disabled={isSyncingPegawai || !pegawai.nip}
+                  onClick={() => onSyncPegawai(pegawai)}
+                  title={`Sinkronkan data ${pegawai.nama} dengan SI-K`}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 5,
+                    height: 32,
+                    padding: "0 8px",
+                    fontSize: "11.5px",
+                    fontWeight: 600,
+                    borderRadius: 8,
+                    border: "1px solid #bfdbfe",
+                    background: "#eff6ff",
+                    color: "#1d4ed8",
+                    cursor: isSyncingPegawai || !pegawai.nip ? "not-allowed" : "pointer",
+                    opacity: isSyncingPegawai || !pegawai.nip ? 0.6 : 1,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  <RefreshCw size={12} className={isSyncingPegawai ? "animate-spin" : ""} />
+                  <span>{isSyncingPegawai ? "Sync..." : "Sync SI-K"}</span>
+                </button>
+              )}
+              {onResetPassword && (
+                <button
+                  type="button"
+                  disabled={isResettingPassword || !pegawai.nip}
+                  onClick={() => onResetPassword(pegawai)}
+                  title={`Reset kata sandi menjadi NIP (${pegawai.nip})`}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 5,
+                    height: 32,
+                    padding: "0 8px",
+                    fontSize: "11.5px",
+                    fontWeight: 600,
+                    borderRadius: 8,
+                    border: "1px solid #fde68a",
+                    background: "#fffbeb",
+                    color: "#b45309",
+                    cursor: isResettingPassword || !pegawai.nip ? "not-allowed" : "pointer",
+                    opacity: isResettingPassword || !pegawai.nip ? 0.6 : 1,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {isResettingPassword ? (
+                    <Loader2 size={12} className="animate-spin" />
+                  ) : (
+                    <KeyRound size={12} />
+                  )}
+                  <span>{isResettingPassword ? "Reset..." : "Reset PW"}</span>
                 </button>
               )}
             </div>
-            <span className="dash-relasi-role">
-              NIP: {pegawai.nip} ·{" "}
-              <strong style={{ textTransform: "uppercase" }}>
-                {pegawai.role === "super_admin"
-                  ? "Super Admin"
-                  : pegawai.role === "admin"
-                  ? "Admin"
-                  : "Pegawai"}
-              </strong>
-              {selectedStatuses.length > 0 && (
-                <> · <span>{selectedStatuses.join(", ")}</span></>
-              )}
-            </span>
-            <span className="text-xs text-muted block">{pegawai.unitKerja}</span>
-          </div>
+          )}
         </div>
 
         {/* Hak Akses (Super Admin) & Status Multi-Label (Admin & Super Admin) */}
@@ -248,7 +362,13 @@ export default function RelasiKerjaPanel({
                   </span>
                 )}
               </div>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                  gap: 6,
+                }}
+              >
                 {[
                   { value: "pegawai", label: "Pegawai" },
                   { value: "admin", label: "Admin" },
@@ -262,7 +382,7 @@ export default function RelasiKerjaPanel({
                       disabled={!isSuperAdmin}
                       onClick={() => setSelectedRole(r.value)}
                       style={{
-                        padding: "4px 10px",
+                        padding: "6px 6px",
                         fontSize: "11.5px",
                         fontWeight: 600,
                         borderRadius: "7px",
@@ -271,6 +391,10 @@ export default function RelasiKerjaPanel({
                         color: active ? "#ffffff" : "#334155",
                         cursor: isSuperAdmin ? "pointer" : "not-allowed",
                         opacity: !isSuperAdmin && !active ? 0.55 : 1,
+                        textAlign: "center",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
                       }}
                     >
                       {r.label}
@@ -362,7 +486,7 @@ export default function RelasiKerjaPanel({
 
         {/* Input Atasan */}
         <div className="dash-relasi-field">
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6, marginBottom: 4 }}>
             <label className="dash-field-label" htmlFor="select-atasan" style={{ marginBottom: 0 }}>
               Atasan Langsung <span className="text-danger">*</span>
             </label>
@@ -382,11 +506,12 @@ export default function RelasiKerjaPanel({
                 border: "1px solid #b9daff",
                 borderRadius: 6,
                 cursor: isCheckingSIK ? "wait" : "pointer",
+                whiteSpace: "nowrap",
               }}
               title="Periksa kandidat pejabat struktural / atasan langsung dari SI-K Kemenhub"
             >
               {isCheckingSIK ? <Loader2 size={12} className="animate-spin" /> : <Search size={12} />}
-              <span>{isCheckingSIK ? "Memeriksa SI-K..." : "Periksa dari SI-K"}</span>
+              <span>{isCheckingSIK ? "Memeriksa SI-K..." : "Cek SI-K"}</span>
             </button>
           </div>
           <div className="dash-select-wrapper">
@@ -398,6 +523,7 @@ export default function RelasiKerjaPanel({
                 setHasChanges(true);
               }}
               className="dash-relasi-select"
+              style={{ width: "100%", minWidth: 0, textOverflow: "ellipsis" }}
             >
               <option value="">-- Pilih Atasan Langsung --</option>
               {/* If current atasan not in candidates list, keep it as option */}

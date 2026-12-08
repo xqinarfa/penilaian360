@@ -15,6 +15,9 @@ import {
   Loader2,
   X,
   Bell,
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
 } from "lucide-react";
 import { Sidebar, Topbar } from "@/components/dashboard";
 import type { PenilaianTertundaItem } from "@/types";
@@ -35,12 +38,24 @@ const LIKERT_OPTIONS = [
   { val: 5, label: "Sangat Baik" },
 ];
 
+const KATEGORI_HAMBATAN_OPTIONS = [
+  "Beban kerja rutin tinggi",
+  "Kurang kesempatan menerapkan",
+  "Sarana / anggaran tidak tersedia",
+  "Atasan kurang memberi ruang",
+  "Koordinasi lintas fungsi",
+  "Lainnya",
+];
+
 export default function PenilaianAktifPage() {
   const [items, setItems] = useState<PenilaianTertundaItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterKategori, setFilterKategori] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
+  const [filterPeriode, setFilterPeriode] = useState("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [remindingId, setRemindingId] = useState<string | null>(null);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
@@ -48,7 +63,9 @@ export default function PenilaianAktifPage() {
   const [activeForm, setActiveForm] = useState<FormPenilaianResponse | null>(null);
   const [isLoadingForm, setIsLoadingForm] = useState(false);
   const [scores, setScores] = useState<Record<string, number>>({});
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const [openAnswers, setOpenAnswers] = useState<Record<string, string>>({});
+  const [openCategories, setOpenCategories] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -90,7 +107,9 @@ export default function PenilaianAktifPage() {
     setIsLoadingForm(true);
     setFormError(null);
     setScores({});
+    setNotes({});
     setOpenAnswers({});
+    setOpenCategories({});
     try {
       const form = await fetchFormPenilaian(penugasanId);
       setActiveForm(form);
@@ -144,6 +163,7 @@ export default function PenilaianAktifPage() {
       const jawaban = activeForm.pertanyaanList.map((q) => ({
         butirId: q.butirId,
         skor: scores[q.butirId],
+        catatan: (notes[q.butirId] || "").trim() || undefined,
       }));
       const jawabanTerbuka = (activeForm.pertanyaanTerbuka || [])
         .filter((t) => (openAnswers[t.code] || "").trim() !== "")
@@ -151,6 +171,7 @@ export default function PenilaianAktifPage() {
           fokusId: t.fokusId,
           pertanyaanId: t.code,
           jawaban: openAnswers[t.code].trim(),
+          kategoriHambatan: openCategories[t.code] || "Lainnya",
         }));
 
       await submitFormPenilaian({
@@ -174,24 +195,104 @@ export default function PenilaianAktifPage() {
     }
   };
 
+  const periodeOptions = useMemo(() => {
+    const set = new Set<string>();
+    items.forEach((i) => {
+      if (i.periode && i.periode.trim()) set.add(i.periode.trim());
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [items]);
+
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return items.filter((item) => {
-      if (filterKategori !== "all" && item.kategoriLabel !== filterKategori) {
-        return false;
+      if (filterKategori !== "all") {
+        const code = (item.kategori || "").trim().toUpperCase();
+        const label = (item.kategoriLabel || "").trim().toLowerCase();
+        const matchKategori =
+          code === filterKategori ||
+          (filterKategori === "A" && label.includes("atasan")) ||
+          (filterKategori === "R" && label.includes("rekan")) ||
+          (filterKategori === "B" && label.includes("bawahan")) ||
+          (filterKategori === "D" && (label.includes("diri") || label.includes("self")));
+        if (!matchKategori) return false;
       }
-      if (filterStatus !== "all" && item.status !== filterStatus) {
-        return false;
+
+      if (filterStatus !== "all") {
+        if (filterStatus === "overdue") {
+          if (!item.isOverdue) return false;
+        } else {
+          const itemStatus = (item.status || "").trim().toLowerCase();
+          if (itemStatus !== filterStatus.toLowerCase()) return false;
+        }
       }
+
+      if (filterPeriode !== "all") {
+        if ((item.periode || "").trim() !== filterPeriode) return false;
+      }
+
       if (!q) return true;
       return (
-        item.penilaiNama.toLowerCase().includes(q) ||
-        item.alumniNama.toLowerCase().includes(q) ||
-        item.pelatihan.toLowerCase().includes(q) ||
-        (item.penilaiNip || "").toLowerCase().includes(q)
+        (item.penilaiNama || "").toLowerCase().includes(q) ||
+        (item.penilaiNip || "").toLowerCase().includes(q) ||
+        (item.alumniNama || "").toLowerCase().includes(q) ||
+        (item.alumniNip || "").toLowerCase().includes(q) ||
+        (item.pelatihan || "").toLowerCase().includes(q) ||
+        (item.periode || "").toLowerCase().includes(q) ||
+        (item.kategoriLabel || "").toLowerCase().includes(q) ||
+        (item.kategori || "").toLowerCase().includes(q)
       );
     });
-  }, [items, searchQuery, filterKategori, filterStatus]);
+  }, [items, searchQuery, filterKategori, filterStatus, filterPeriode]);
+
+  const hasActiveFilters =
+    searchQuery.trim() !== "" ||
+    filterKategori !== "all" ||
+    filterStatus !== "all" ||
+    filterPeriode !== "all";
+
+  const handleResetFilters = () => {
+    setSearchQuery("");
+    setFilterKategori("all");
+    setFilterStatus("all");
+    setFilterPeriode("all");
+    setCurrentPage(1);
+  };
+
+  // Reset to page 1 when search, filter, or pageSize changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, filterKategori, filterStatus, filterPeriode, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const paginatedItems = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredItems.slice(start, start + pageSize);
+  }, [filteredItems, safePage, pageSize]);
+
+  const pageNumbers = useMemo(() => {
+    const pages: (number | "ellipsis")[] = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+      return pages;
+    }
+    pages.push(1);
+    if (safePage > 3) pages.push("ellipsis");
+    const start = Math.max(2, safePage - 1);
+    const end = Math.min(totalPages - 1, safePage + 1);
+    for (let i = start; i <= end; i++) pages.push(i);
+    if (safePage < totalPages - 2) pages.push("ellipsis");
+    pages.push(totalPages);
+    return pages;
+  }, [totalPages, safePage]);
 
   const stats = useMemo(() => {
     const total = items.length;
@@ -343,25 +444,38 @@ export default function PenilaianAktifPage() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari nama penilai, alumni, atau pelatihan..."
+                  placeholder="Cari nama/NIP penilai, alumni, pelatihan, atau periode..."
                   className="pa-search-input"
+                  style={{ paddingRight: searchQuery ? 32 : 12 }}
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="pa-search-clear"
+                    aria-label="Hapus pencarian"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
               </div>
 
               <div className="pa-filters">
                 <select
+                  aria-label="Filter kategori penilai"
                   value={filterKategori}
                   onChange={(e) => setFilterKategori(e.target.value)}
                   className="pa-select"
                 >
-                  <option value="all">Semua Kategori Penilai</option>
-                  <option value="Atasan Langsung">Atasan Langsung</option>
-                  <option value="Rekan Kerja (Peer)">Rekan Kerja (Peer)</option>
-                  <option value="Bawahan Langsung">Bawahan Langsung</option>
-                  <option value="Diri Sendiri (Self)">Diri Sendiri (Self)</option>
+                  <option value="all">Semua Kategori</option>
+                  <option value="D">D · Diri Sendiri</option>
+                  <option value="A">A · Atasan Langsung</option>
+                  <option value="R">R · Rekan Kerja</option>
+                  <option value="B">B · Bawahan Langsung</option>
                 </select>
 
                 <select
+                  aria-label="Filter status penilaian"
                   value={filterStatus}
                   onChange={(e) => setFilterStatus(e.target.value)}
                   className="pa-select"
@@ -369,7 +483,36 @@ export default function PenilaianAktifPage() {
                   <option value="all">Semua Status</option>
                   <option value="Belum dibuka">Belum dibuka</option>
                   <option value="Sedang mengisi">Sedang mengisi</option>
+                  <option value="overdue">Lewat Tenggat</option>
                 </select>
+
+                {periodeOptions.length > 0 && (
+                  <select
+                    aria-label="Filter periode evaluasi"
+                    value={filterPeriode}
+                    onChange={(e) => setFilterPeriode(e.target.value)}
+                    className="pa-select"
+                    style={{ maxWidth: 220 }}
+                  >
+                    <option value="all">Semua Periode</option>
+                    {periodeOptions.map((per) => (
+                      <option key={per} value={per}>
+                        {per}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="pa-btn-reset"
+                  >
+                    <RotateCcw size={13} />
+                    <span>Reset</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -381,8 +524,26 @@ export default function PenilaianAktifPage() {
                 </div>
               ) : filteredItems.length === 0 ? (
                 <div className="pa-state-box">
-                  <CheckCircle2 size={28} style={{ color: "#10b981" }} />
-                  <span>Tidak ada penugasan penilaian aktif yang tersisa.</span>
+                  {hasActiveFilters ? (
+                    <>
+                      <Search size={26} style={{ color: "#94a3b8" }} />
+                      <span>Tidak ada penugasan yang cocok dengan pencarian atau filter.</span>
+                      <button
+                        type="button"
+                        onClick={handleResetFilters}
+                        className="pa-btn-reset"
+                        style={{ marginTop: 4 }}
+                      >
+                        <RotateCcw size={13} />
+                        <span>Reset Filter</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 size={28} style={{ color: "#10b981" }} />
+                      <span>Tidak ada penugasan penilaian aktif yang tersisa.</span>
+                    </>
+                  )}
                 </div>
               ) : (
                 <table className="pa-table">
@@ -398,7 +559,7 @@ export default function PenilaianAktifPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredItems.map((item) => (
+                    {paginatedItems.map((item) => (
                       <tr key={item.id}>
                         <td>
                           <span className="pa-cell-title">{item.penilaiNama}</span>
@@ -468,6 +629,72 @@ export default function PenilaianAktifPage() {
                 </table>
               )}
             </div>
+
+            {/* Pagination Footer */}
+            {!isLoading && filteredItems.length > 0 && (
+              <div className="pa-pagination">
+                <div className="pa-pagination-left">
+                  <span>
+                    Menampilkan{" "}
+                    <strong>{(safePage - 1) * pageSize + 1}</strong>–
+                    <strong>
+                      {Math.min(safePage * pageSize, filteredItems.length)}
+                    </strong>{" "}
+                    dari <strong>{filteredItems.length}</strong> penugasan
+                  </span>
+
+                  <select
+                    aria-label="Jumlah data per halaman"
+                    value={pageSize}
+                    onChange={(e) => setPageSize(Number(e.target.value))}
+                    className="pa-page-size"
+                  >
+                    <option value={10}>10 / halaman</option>
+                    <option value={25}>25 / halaman</option>
+                    <option value={50}>50 / halaman</option>
+                  </select>
+                </div>
+
+                <div className="pa-pagination-controls">
+                  <button
+                    type="button"
+                    className="pa-page-btn"
+                    disabled={safePage <= 1}
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    aria-label="Halaman sebelumnya"
+                  >
+                    <ChevronLeft size={15} />
+                  </button>
+
+                  {pageNumbers.map((pg, idx) =>
+                    pg === "ellipsis" ? (
+                      <span key={`el-${idx}`} className="pa-page-ellipsis">
+                        &hellip;
+                      </span>
+                    ) : (
+                      <button
+                        key={pg}
+                        type="button"
+                        className={`pa-page-btn ${pg === safePage ? "active" : ""}`}
+                        onClick={() => setCurrentPage(pg)}
+                      >
+                        {pg}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    className="pa-page-btn"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    aria-label="Halaman berikutnya"
+                  >
+                    <ChevronRight size={15} />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </main>
       </div>
@@ -558,6 +785,19 @@ export default function PenilaianAktifPage() {
                               );
                             })}
                           </div>
+                          <input
+                            type="text"
+                            className="pm-input"
+                            style={{ marginTop: 8, height: 34, fontSize: "12.5px" }}
+                            placeholder="Catatan singkat / contoh perilaku (opsional)..."
+                            value={notes[q.butirId] || ""}
+                            onChange={(e) =>
+                              setNotes((prev) => ({
+                                ...prev,
+                                [q.butirId]: e.target.value,
+                              }))
+                            }
+                          />
                         </div>
                       ))}
                     </div>
@@ -575,6 +815,25 @@ export default function PenilaianAktifPage() {
                               <span className="pa-q-code">{t.code}</span>
                               <span className="pa-q-text">{t.text}</span>
                             </div>
+                            <select
+                              aria-label={`Kategori hambatan ${t.code}`}
+                              className="pm-select"
+                              style={{ marginBottom: 8, height: 34, fontSize: "12.5px", maxWidth: 320 }}
+                              value={openCategories[t.code] || ""}
+                              onChange={(e) =>
+                                setOpenCategories((prev) => ({
+                                  ...prev,
+                                  [t.code]: e.target.value,
+                                }))
+                              }
+                            >
+                              <option value="">Pilih kategori hambatan (opsional)...</option>
+                              {KATEGORI_HAMBATAN_OPTIONS.map((kat) => (
+                                <option key={kat} value={kat}>
+                                  {kat}
+                                </option>
+                              ))}
+                            </select>
                             <textarea
                               className="pa-textarea"
                               placeholder="Tuliskan observasi, contoh nyata, atau saran pengembangan..."

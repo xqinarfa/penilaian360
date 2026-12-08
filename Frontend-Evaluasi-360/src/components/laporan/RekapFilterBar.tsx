@@ -8,6 +8,9 @@ interface RekapFilterBarProps {
   onTahunChange: (val: string) => void;
   unitKerja: string;
   onUnitKerjaChange: (val: string) => void;
+  pelatihanOptions?: string[];
+  tahunOptions?: string[];
+  unitKerjaOptions?: string[];
 }
 
 export const RekapFilterBar: React.FC<RekapFilterBarProps> = ({
@@ -17,6 +20,9 @@ export const RekapFilterBar: React.FC<RekapFilterBarProps> = ({
   onTahunChange,
   unitKerja,
   onUnitKerjaChange,
+  pelatihanOptions = [],
+  tahunOptions = [],
+  unitKerjaOptions = [],
 }) => {
   return (
     <div className="hl-card hl-filter-card">
@@ -29,10 +35,12 @@ export const RekapFilterBar: React.FC<RekapFilterBarProps> = ({
             onChange={(e) => onPelatihanChange(e.target.value)}
             className="hl-select-field"
           >
-            <option>Semua pelatihan</option>
-            <option>Latsar CPNS</option>
-            <option>Coaching &amp; Mentoring (ECM)</option>
-            <option>PKA</option>
+            <option value="Semua pelatihan">Semua pelatihan</option>
+            {pelatihanOptions.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
           </select>
           <ChevronDown size={16} className="hl-select-chevron" />
         </div>
@@ -45,8 +53,12 @@ export const RekapFilterBar: React.FC<RekapFilterBarProps> = ({
             onChange={(e) => onTahunChange(e.target.value)}
             className="hl-select-field"
           >
-            <option>Tahun 2026</option>
-            <option>Tahun 2025</option>
+            <option value="Semua tahun">Semua tahun</option>
+            {tahunOptions.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
           </select>
           <ChevronDown size={16} className="hl-select-chevron" />
         </div>
@@ -59,12 +71,12 @@ export const RekapFilterBar: React.FC<RekapFilterBarProps> = ({
             onChange={(e) => onUnitKerjaChange(e.target.value)}
             className="hl-select-field"
           >
-            <option>Semua unit kerja</option>
-            <option>Ditjen Perhubungan Laut</option>
-            <option>Ditjen Perhubungan Darat</option>
-            <option>Ditjen Perhubungan Udara</option>
-            <option>BPSDM Perhubungan</option>
-            <option>Sekretariat Jenderal</option>
+            <option value="Semua unit kerja">Semua unit kerja</option>
+            {unitKerjaOptions.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
           </select>
           <ChevronDown size={16} className="hl-select-chevron" />
         </div>

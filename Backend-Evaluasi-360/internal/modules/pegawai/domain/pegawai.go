@@ -43,8 +43,11 @@ type PegawaiItemResponse struct {
 	StatusLabels  []string     `json:"statusLabels"`
 	StatusRelasi  StatusRelasi `json:"statusRelasi"`
 	Atasan        string       `json:"atasan"`
+	AtasanID      string       `json:"atasanId,omitempty"`
 	RekanKerja    []string     `json:"rekanKerja"`
+	RekanIDs      []string     `json:"rekanIds,omitempty"`
 	Bawahan       []string     `json:"bawahan"`
+	BawahanIDs    []string     `json:"bawahanIds,omitempty"`
 	Email         string       `json:"email,omitempty"`
 	Phone         string       `json:"phone,omitempty"`
 	AvatarURL     string       `json:"avatarUrl,omitempty"`
@@ -121,6 +124,7 @@ type PegawaiRepository interface {
 	Update(ctx context.Context, id uuid.UUID, req *UpdatePegawaiRequest) (*PegawaiItemResponse, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 	DeleteBatch(ctx context.Context, ids []uuid.UUID) error
+	ResetPasswordToNIP(ctx context.Context, id uuid.UUID) (*PegawaiItemResponse, error)
 	GetSyncHistory(ctx context.Context) ([]SIKSyncHistoryItem, error)
 	TriggerSyncSIK(ctx context.Context, triggeredBy string) (*SIKSyncHistoryItem, error)
 }
@@ -133,6 +137,7 @@ type PegawaiUsecase interface {
 	UpdatePegawai(ctx context.Context, id uuid.UUID, req *UpdatePegawaiRequest) (*PegawaiItemResponse, error)
 	DeletePegawai(ctx context.Context, id uuid.UUID) error
 	DeleteBatchPegawai(ctx context.Context, ids []uuid.UUID) error
+	ResetPasswordToNIP(ctx context.Context, id uuid.UUID) (*PegawaiItemResponse, error)
 	GetSyncHistory(ctx context.Context) ([]SIKSyncHistoryItem, error)
 	TriggerSyncSIK(ctx context.Context, triggeredBy string) (*SIKSyncHistoryItem, error)
 }

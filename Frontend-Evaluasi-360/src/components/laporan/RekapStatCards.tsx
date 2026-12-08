@@ -28,6 +28,8 @@ const cardVariants: Variants = {
 };
 
 export const RekapStatCards: React.FC<RekapStatCardsProps> = ({ stats }) => {
+  const maxScale = stats.maxScale || 5;
+
   return (
     <motion.section
       className="hl-stat-grid"
@@ -52,7 +54,7 @@ export const RekapStatCards: React.FC<RekapStatCardsProps> = ({ stats }) => {
           <p className="hl-stat-value">{stats.alumniDievaluasi}</p>
         </div>
         <p className="hl-stat-footer">
-          dari <strong>{stats.alumniTotal}</strong> di periode berjalan
+          dari <strong>{stats.alumniTotal}</strong> alumni terdaftar
         </p>
       </motion.div>
 
@@ -70,15 +72,17 @@ export const RekapStatCards: React.FC<RekapStatCardsProps> = ({ stats }) => {
         </div>
         <div className="hl-stat-main-row">
           <p className="hl-stat-value">
-            {stats.indeksRataRata.toLocaleString("id-ID", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
+            {stats.indeksRataRata > 0
+              ? stats.indeksRataRata.toLocaleString("id-ID", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })
+              : "—"}
           </p>
           <span className="hl-stat-badge-rating">{stats.indeksKategori}</span>
         </div>
         <p className="hl-stat-footer">
-          Skala <strong>1–4</strong>
+          Skala <strong>1–{maxScale}</strong>
         </p>
       </motion.div>
 
@@ -104,7 +108,7 @@ export const RekapStatCards: React.FC<RekapStatCardsProps> = ({ stats }) => {
           <span className="hl-stat-unit">%</span>
         </div>
         <p className="hl-stat-footer">
-          <span className="hl-stat-trend-up">{stats.trenPengisian}</span> dari periode lalu
+          <span className="hl-stat-trend-up">{stats.trenPengisian}</span>
         </p>
       </motion.div>
 

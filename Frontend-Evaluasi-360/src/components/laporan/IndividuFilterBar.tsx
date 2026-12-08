@@ -6,6 +6,7 @@ interface IndividuFilterBarProps {
   onSearchChange: (val: string) => void;
   periodeFilter: string;
   onPeriodeChange: (val: string) => void;
+  periodeOptions?: string[];
 }
 
 export const IndividuFilterBar: React.FC<IndividuFilterBarProps> = ({
@@ -13,6 +14,7 @@ export const IndividuFilterBar: React.FC<IndividuFilterBarProps> = ({
   onSearchChange,
   periodeFilter,
   onPeriodeChange,
+  periodeOptions = [],
 }) => {
   return (
     <div className="hl-card hl-filter-card">
@@ -24,7 +26,7 @@ export const IndividuFilterBar: React.FC<IndividuFilterBarProps> = ({
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Cari nama atau NIP alumni…"
+            placeholder="Cari nama, NIP, atau jabatan alumni…"
             className="hl-search-input"
           />
         </div>
@@ -37,11 +39,12 @@ export const IndividuFilterBar: React.FC<IndividuFilterBarProps> = ({
             onChange={(e) => onPeriodeChange(e.target.value)}
             className="hl-select-field"
           >
-            <option>Semua periode</option>
-            <option>Latsar CPNS Gel. II</option>
-            <option>ECM Angkatan 4</option>
-            <option>PKA Angkatan 2</option>
-            <option>Pelatihan Teknis K3 Pelabuhan</option>
+            <option value="Semua periode">Semua periode</option>
+            {periodeOptions.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
           </select>
           <ChevronDown size={16} className="hl-select-chevron" />
         </div>

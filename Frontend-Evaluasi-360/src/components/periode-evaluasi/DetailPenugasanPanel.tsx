@@ -80,7 +80,13 @@ export default function DetailPenugasanPanel({
             <dt className="dash-detail-dt">Menilai</dt>
             <dd className="dash-detail-dd-col">
               <Link
-                href="/periode-evaluasi/detail-alumni"
+                href={
+                  item.alumniId
+                    ? `/periode-evaluasi/detail-alumni?id=${encodeURIComponent(item.alumniId)}${
+                        item.periodeId ? `&periodeId=${encodeURIComponent(item.periodeId)}` : ""
+                      }`
+                    : "/periode-evaluasi/detail-alumni"
+                }
                 className="dash-detail-strong text-blue-600 hover:underline"
               >
                 {item.alumniNama}

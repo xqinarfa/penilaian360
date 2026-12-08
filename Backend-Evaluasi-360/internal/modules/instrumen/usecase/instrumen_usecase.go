@@ -26,6 +26,14 @@ func (u *instrumenUsecase) CreatePelatihan(ctx context.Context, req *domain.Crea
 	return u.repo.CreatePelatihan(ctx, req)
 }
 
+func (u *instrumenUsecase) UpdatePelatihan(ctx context.Context, id string, req *domain.UpdatePelatihanRequest) (*domain.JenisPelatihanResponse, error) {
+	return u.repo.UpdatePelatihan(ctx, id, req)
+}
+
+func (u *instrumenUsecase) DeletePelatihan(ctx context.Context, id string) error {
+	return u.repo.DeletePelatihan(ctx, id)
+}
+
 func (u *instrumenUsecase) GetFokusList(ctx context.Context, pelatihanID string) ([]domain.FokusItemResponse, error) {
 	return u.repo.ListFokusByPelatihan(ctx, pelatihanID)
 }
@@ -34,12 +42,36 @@ func (u *instrumenUsecase) AddFokus(ctx context.Context, req *domain.CreateFokus
 	return u.repo.CreateFokus(ctx, req)
 }
 
+func (u *instrumenUsecase) UpdateFokus(ctx context.Context, id string, req *domain.UpdateFokusRequest) (*domain.FokusItemResponse, error) {
+	return u.repo.UpdateFokus(ctx, id, req)
+}
+
+func (u *instrumenUsecase) DeleteFokus(ctx context.Context, id string) error {
+	return u.repo.DeleteFokus(ctx, id)
+}
+
 func (u *instrumenUsecase) AddSubdimensi(ctx context.Context, req *domain.CreateSubdimensiRequest) (*domain.SubdimensiItemResponse, error) {
 	return u.repo.CreateSubdimensi(ctx, req)
 }
 
+func (u *instrumenUsecase) UpdateSubdimensi(ctx context.Context, id string, req *domain.UpdateSubdimensiRequest) (*domain.SubdimensiItemResponse, error) {
+	return u.repo.UpdateSubdimensi(ctx, id, req)
+}
+
+func (u *instrumenUsecase) DeleteSubdimensi(ctx context.Context, id string) error {
+	return u.repo.DeleteSubdimensi(ctx, id)
+}
+
 func (u *instrumenUsecase) AddIndikator(ctx context.Context, req *domain.CreateIndikatorRequest) (*domain.IndikatorItemResponse, error) {
 	return u.repo.CreateIndikator(ctx, req)
+}
+
+func (u *instrumenUsecase) UpdateIndikator(ctx context.Context, id string, req *domain.UpdateIndikatorRequest) (*domain.IndikatorItemResponse, error) {
+	return u.repo.UpdateIndikator(ctx, id, req)
+}
+
+func (u *instrumenUsecase) DeleteIndikator(ctx context.Context, id string) error {
+	return u.repo.DeleteIndikator(ctx, id)
 }
 
 func (u *instrumenUsecase) AddButir(ctx context.Context, req *domain.CreateButirRequest) (*domain.ButirPertanyaanItemResponse, error) {

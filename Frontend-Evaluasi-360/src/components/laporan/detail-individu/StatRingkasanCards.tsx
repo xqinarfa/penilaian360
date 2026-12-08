@@ -2,11 +2,15 @@ import React from "react";
 import { Users, UserCheck, TrendingUp } from "lucide-react";
 import { AlumniDetailData } from "./types";
 
-const fmt = (n: number) => n.toFixed(2).replace(".", ",");
+const fmt = (n: number) => (n > 0 ? n.toFixed(2).replace(".", ",") : "—");
 
 export const StatRingkasanCards: React.FC<{ data: AlumniDetailData }> = ({ data }) => {
+  const maxScale = data.maxScale || 5;
+  const hasBoth = data.penilaianDiri > 0 && data.indeksPihakLain > 0;
   const diff = data.selisihDiriVsPihakLain;
-  const diffText = `${diff > 0 ? "+" : ""}${fmt(diff)}`;
+  const diffText = hasBoth
+    ? `${diff > 0 ? "+" : ""}${diff.toFixed(2).replace(".", ",")}`
+    : "—";
 
   return (
     <div className="dhi-stat-cards-grid">
@@ -22,7 +26,7 @@ export const StatRingkasanCards: React.FC<{ data: AlumniDetailData }> = ({ data 
 
         <div className="dhi-stat-val-row">
           <span className="dhi-stat-value">{fmt(data.indeksPihakLain)}</span>
-          <span className="dhi-stat-total">/ 4,00</span>
+          <span className="dhi-stat-total">/ {maxScale},00</span>
         </div>
 
         <div className="dhi-stat-footer">
@@ -40,11 +44,25 @@ export const StatRingkasanCards: React.FC<{ data: AlumniDetailData }> = ({ data 
 
         <div className="dhi-stat-val-row">
           <span className="dhi-stat-value">{fmt(data.penilaianDiri)}</span>
-          <span className="dhi-stat-total">/ 4,00</span>
+          <span className="dhi-stat-total">/ {maxScale},00</span>
         </div>
 
         <div className="dhi-stat-footer dhi-selisih-row">
-          <span className={`selisih ${diff >= 0 ? "selisih-pos-high" : "selisih-neg"}`}>{diffText}</span>
+          <span
+            className={`selisih ${
+              !hasBoth
+                ? "selisih-neutral"
+                : diff >= 0.3
+                ? "selisih-pos-high"
+                : diff >= 0.1
+                ? "selisih-pos-low"
+                : diff <= -0.1
+                ? "selisih-neg"
+                : "selisih-neutral"
+            }`}
+          >
+            {diffText}
+          </span>
           <span style={{ fontSize: "11px", color: "#64748B", fontWeight: 500 }}>
             vs pihak lain
           </span>
@@ -61,7 +79,7 @@ export const StatRingkasanCards: React.FC<{ data: AlumniDetailData }> = ({ data 
 
         <div className="dhi-stat-val-row">
           <span className="dhi-stat-value">{fmt(data.rataRataAngkatan)}</span>
-          <span className="dhi-stat-total">/ 4,00</span>
+          <span className="dhi-stat-total">/ {maxScale},00</span>
         </div>
 
         <div className="dhi-stat-footer">
@@ -72,11 +90,17 @@ export const StatRingkasanCards: React.FC<{ data: AlumniDetailData }> = ({ data 
             />
           </div>
           <p className="dhi-stat-desc">
-            Lebih baik dari{" "}
-            <strong style={{ fontWeight: 700, color: "#1E293B" }}>
-              {data.persentilAngkatan}% alumni
-            </strong>{" "}
-            angkatan
+            {data.indeksPihakLain > 0 && data.persentilAngkatan > 0 ? (
+              <>
+                Lebih baik dari{" "}
+                <strong style={{ fontWeight: 700, color: "#1E293B" }}>
+                  {data.persentilAngkatan}% alumni
+                </strong>{" "}
+                angkatan
+              </>
+            ) : (
+              "Belum ada perbandingan angkatan"
+            )}
           </p>
         </div>
       </div>

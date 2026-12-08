@@ -104,7 +104,7 @@ export default function PeriodeTable({
                   <td>
                     <div className="dash-periode-name-cell">
                       <Link
-                        href="/periode-evaluasi/detail-alumni"
+                        href={`/periode-evaluasi/detail-alumni?periodeId=${encodeURIComponent(row.id)}`}
                         className="dash-periode-title hover:text-blue-600 transition"
                       >
                         {row.nama}

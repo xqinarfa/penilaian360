@@ -206,6 +206,24 @@ func (h *PegawaiHandler) DeleteBatchPegawai(c *gin.Context) {
 	response.JSON(c, http.StatusOK, "Pegawai items deleted successfully", nil)
 }
 
+// ResetPasswordToNIP handles POST /api/v1/pegawai/:id/reset-password
+func (h *PegawaiHandler) ResetPasswordToNIP(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_ID", "Invalid pegawai ID", nil)
+		return
+	}
+
+	updated, err := h.usecase.ResetPasswordToNIP(c.Request.Context(), id)
+	if err != nil {
+		response.HandleDomainError(c, err)
+		return
+	}
+
+	response.JSON(c, http.StatusOK, "Kata sandi pegawai berhasil direset ke NIP", updated)
+}
+
 // GetSyncHistory handles GET /api/v1/pegawai/sync-history
 func (h *PegawaiHandler) GetSyncHistory(c *gin.Context) {
 	history, err := h.usecase.GetSyncHistory(c.Request.Context())

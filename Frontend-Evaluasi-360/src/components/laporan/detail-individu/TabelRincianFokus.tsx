@@ -1,15 +1,23 @@
 "use client";
 
 import React from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Info } from "lucide-react";
 import { RincianFokusItem, SelisihType } from "./types";
 
 interface TabelRincianFokusProps {
   items: RincianFokusItem[];
+  maxScale?: number;
 }
 
-export const TabelRincianFokus: React.FC<TabelRincianFokusProps> = ({ items }) => {
+const EASE_SMOOTH: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+export const TabelRincianFokus: React.FC<TabelRincianFokusProps> = ({
+  items,
+  maxScale = 5,
+}) => {
+  const shouldReduceMotion = useReducedMotion();
+
   const getBadgeClass = (type: SelisihType) => {
     switch (type) {
       case "pos-high":
@@ -25,6 +33,17 @@ export const TabelRincianFokus: React.FC<TabelRincianFokusProps> = ({ items }) =
     }
   };
 
+  const formatScore = (val: number | null | undefined) => {
+    if (val === null || val === undefined || val <= 0) {
+      return <span style={{ color: "#94A3B8", fontWeight: 600 }}>-</span>;
+    }
+    return (
+      <span className="dhi-tabular" style={{ color: "#334155" }}>
+        {val.toFixed(2).replace(".", ",")}
+      </span>
+    );
+  };
+
   const formatSelisih = (val: number) => {
     const prefix = val > 0 ? "+" : "";
     return `${prefix}${val.toFixed(2).replace(".", ",")}`;
@@ -37,7 +56,9 @@ export const TabelRincianFokus: React.FC<TabelRincianFokusProps> = ({ items }) =
     >
       <div className="dhi-card-header">
         <h2 className="dhi-card-title">Rincian per fokus</h2>
-        <p className="dhi-card-subtitle">Perbandingan skor pada skala 1,00 s.d. 4,00</p>
+        <p className="dhi-card-subtitle">
+          Perbandingan skor pada skala 1,00 s.d. {maxScale},00
+        </p>
       </div>
 
       <div className="dhi-table-responsive">
@@ -66,71 +87,70 @@ export const TabelRincianFokus: React.FC<TabelRincianFokusProps> = ({ items }) =
             </tr>
           </thead>
           <tbody>
-            {items.map((row, idx) => (
-              <motion.tr
-                key={row.id}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.28,
-                  delay: idx * 0.04,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
-              >
-                <td style={{ fontWeight: 600, color: "#1E293B" }}>{row.fokus}</td>
-
-                <td className="dhi-col-center dhi-tabular" style={{ color: "#334155" }}>
-                  {row.diri.toFixed(2).replace(".", ",")}
+            {items.length === 0 ? (
+              <tr>
+                <td colSpan={7} style={{ textAlign: "center", padding: "32px 16px", color: "#94A3B8" }}>
+                  Belum ada rincian fokus evaluasi di database.
                 </td>
+              </tr>
+            ) : (
+              items.map((row, idx) => {
+                const hasSelisih = row.diri > 0 && row.pihakLain > 0;
+                return (
+                  <motion.tr
+                    key={row.id}
+                    initial={shouldReduceMotion ? false : { opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.2,
+                      delay: idx * 0.025,
+                      ease: EASE_SMOOTH,
+                    }}
+                  >
+                    <td style={{ fontWeight: 600, color: "#1E293B" }}>{row.fokus}</td>
 
-                <td className="dhi-col-center dhi-tabular" style={{ color: "#334155" }}>
-                  {row.atasan.toFixed(2).replace(".", ",")}
-                </td>
+                    <td className="dhi-col-center">{formatScore(row.diri)}</td>
 
-                <td className="dhi-col-center">
-                  {row.rekan !== null && row.rekan !== undefined ? (
-                    <span className="dhi-tabular" style={{ color: "#334155" }}>
-                      {row.rekan.toFixed(2).replace(".", ",")}
-                    </span>
-                  ) : (
-                    <span style={{ color: "#94A3B8", fontWeight: 600 }}>-</span>
-                  )}
-                </td>
+                    <td className="dhi-col-center">{formatScore(row.atasan)}</td>
 
-                <td className="dhi-col-center">
-                  {row.bawahan !== null && row.bawahan !== undefined ? (
-                    <span className="dhi-tabular" style={{ color: "#334155" }}>
-                      {row.bawahan.toFixed(2).replace(".", ",")}
-                    </span>
-                  ) : (
-                    <span style={{ color: "#94A3B8", fontWeight: 600 }}>-</span>
-                  )}
-                </td>
+                    <td className="dhi-col-center">{formatScore(row.rekan)}</td>
 
-                <td className="dhi-col-center dhi-tabular dhi-td-bold">
-                  {row.pihakLain.toFixed(2).replace(".", ",")}
-                </td>
+                    <td className="dhi-col-center">{formatScore(row.bawahan)}</td>
 
-                <td className="dhi-col-center">
-                  <span className={getBadgeClass(row.selisihType)}>
-                    {formatSelisih(row.selisih)}
-                  </span>
-                </td>
-              </motion.tr>
-            ))}
+                    <td className="dhi-col-center dhi-tabular dhi-td-bold">
+                      {row.pihakLain > 0 ? (
+                        row.pihakLain.toFixed(2).replace(".", ",")
+                      ) : (
+                        <span style={{ color: "#94A3B8", fontWeight: 600 }}>-</span>
+                      )}
+                    </td>
+
+                    <td className="dhi-col-center">
+                      {hasSelisih ? (
+                        <span className={getBadgeClass(row.selisihType)}>
+                          {formatSelisih(row.selisih)}
+                        </span>
+                      ) : (
+                        <span style={{ color: "#94A3B8", fontWeight: 600 }}>-</span>
+                      )}
+                    </td>
+                  </motion.tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>
 
       {/* Callout Informasi Kerahasiaan */}
       <div className="dhi-callout-info" role="note">
-        <Info size={17} style={{ color: "#1E40AF", flexShrink: 0, marginTop: 1 }} />
+        <Info size={16} style={{ color: "#1E40AF", flexShrink: 0, marginTop: 1 }} />
         <div>
           <p>
-            Kolom <strong>rekan</strong> dan <strong>bawahan</strong> bertanda strip (-): belum ditampilkan karena masih dalam proses pengisian serta menjaga ambang batas kerahasiaan (minimal 2 penilai per kategori).
+            Kolom bertanda strip (-) menandakan belum ada penilaian masuk pada kategori tersebut atau masih dalam proses pengisian.
           </p>
           <p style={{ color: "#1E3A8A", fontSize: "11.5px" }}>
-            * Nilai pihak lain sementara dihitung dari atasan langsung; akan diperbarui otomatis setelah rekan dan bawahan selesai mengisi instrumen.
+            * Nilai pihak lain dihitung otomatis dari rata-rata skor atasan, rekan kerja, dan bawahan yang sudah menyerahkan penilaian.
           </p>
         </div>
       </div>
@@ -170,7 +190,7 @@ export const TabelRincianFokus: React.FC<TabelRincianFokusProps> = ({ items }) =
             className="selisih selisih-neg"
             style={{ minWidth: 0, padding: "2px 6px", fontSize: "10.5px" }}
           >
-            &le; -0,30
+            &le; -0,10
           </span>
           di bawah
         </span>

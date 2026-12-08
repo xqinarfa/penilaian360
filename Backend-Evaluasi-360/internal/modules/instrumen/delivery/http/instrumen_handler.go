@@ -159,6 +159,102 @@ func (h *InstrumenHandler) DeleteButir(c *gin.Context) {
 	response.JSON(c, http.StatusOK, "Butir instrumen deleted successfully", nil)
 }
 
+func (h *InstrumenHandler) UpdatePelatihan(c *gin.Context) {
+	id := c.Param("id")
+	var req domain.UpdatePelatihanRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Invalid request body", err.Error())
+		return
+	}
+	updated, err := h.usecase.UpdatePelatihan(c.Request.Context(), id, &req)
+	if err != nil {
+		response.HandleDomainError(c, err)
+		return
+	}
+	response.JSON(c, http.StatusOK, "Pelatihan updated successfully", updated)
+}
+
+func (h *InstrumenHandler) DeletePelatihan(c *gin.Context) {
+	id := c.Param("id")
+	if err := h.usecase.DeletePelatihan(c.Request.Context(), id); err != nil {
+		response.HandleDomainError(c, err)
+		return
+	}
+	response.JSON(c, http.StatusOK, "Pelatihan deleted successfully", nil)
+}
+
+func (h *InstrumenHandler) UpdateFokus(c *gin.Context) {
+	id := c.Param("id")
+	var req domain.UpdateFokusRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Invalid request body", err.Error())
+		return
+	}
+	updated, err := h.usecase.UpdateFokus(c.Request.Context(), id, &req)
+	if err != nil {
+		response.HandleDomainError(c, err)
+		return
+	}
+	response.JSON(c, http.StatusOK, "Fokus updated successfully", updated)
+}
+
+func (h *InstrumenHandler) DeleteFokus(c *gin.Context) {
+	id := c.Param("id")
+	if err := h.usecase.DeleteFokus(c.Request.Context(), id); err != nil {
+		response.HandleDomainError(c, err)
+		return
+	}
+	response.JSON(c, http.StatusOK, "Fokus deleted successfully", nil)
+}
+
+func (h *InstrumenHandler) UpdateSubdimensi(c *gin.Context) {
+	id := c.Param("id")
+	var req domain.UpdateSubdimensiRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Invalid request body", err.Error())
+		return
+	}
+	updated, err := h.usecase.UpdateSubdimensi(c.Request.Context(), id, &req)
+	if err != nil {
+		response.HandleDomainError(c, err)
+		return
+	}
+	response.JSON(c, http.StatusOK, "Subdimensi updated successfully", updated)
+}
+
+func (h *InstrumenHandler) DeleteSubdimensi(c *gin.Context) {
+	id := c.Param("id")
+	if err := h.usecase.DeleteSubdimensi(c.Request.Context(), id); err != nil {
+		response.HandleDomainError(c, err)
+		return
+	}
+	response.JSON(c, http.StatusOK, "Subdimensi deleted successfully", nil)
+}
+
+func (h *InstrumenHandler) UpdateIndikator(c *gin.Context) {
+	id := c.Param("id")
+	var req domain.UpdateIndikatorRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Invalid request body", err.Error())
+		return
+	}
+	updated, err := h.usecase.UpdateIndikator(c.Request.Context(), id, &req)
+	if err != nil {
+		response.HandleDomainError(c, err)
+		return
+	}
+	response.JSON(c, http.StatusOK, "Indikator updated successfully", updated)
+}
+
+func (h *InstrumenHandler) DeleteIndikator(c *gin.Context) {
+	id := c.Param("id")
+	if err := h.usecase.DeleteIndikator(c.Request.Context(), id); err != nil {
+		response.HandleDomainError(c, err)
+		return
+	}
+	response.JSON(c, http.StatusOK, "Indikator deleted successfully", nil)
+}
+
 // DuplicateInstrumen handles POST /api/v1/instrumen/duplikat
 func (h *InstrumenHandler) DuplicateInstrumen(c *gin.Context) {
 	var req domain.DuplicateInstrumenRequest

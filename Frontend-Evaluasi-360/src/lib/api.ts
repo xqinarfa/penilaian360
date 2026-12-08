@@ -340,6 +340,39 @@ export async function updatePegawai(
   return json.data;
 }
 
+export async function resetPegawaiPasswordToNIP(
+  id: string,
+  nip: string
+): Promise<PegawaiItem> {
+  const cleanNip = (nip || "").trim();
+  if (!cleanNip) {
+    throw new Error("NIP pegawai kosong sehingga kata sandi tidak dapat direset.");
+  }
+
+  const res = await fetch(`${API_BASE_URL}/pegawai/${id}/reset-password`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeader(),
+    },
+  });
+
+  if (res.status === 404) {
+    // Fallback if backend process has not been restarted yet
+    return updatePegawai(id, { password: cleanNip });
+  }
+
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(
+      errorBody.message || `Gagal mereset kata sandi pegawai: HTTP ${res.status}`
+    );
+  }
+
+  const json: ApiResponse<PegawaiItem> = await res.json();
+  return json.data;
+}
+
 export async function deletePegawai(id: string): Promise<void> {
   const res = await fetch(`${API_BASE_URL}/pegawai/${id}`, {
     method: "DELETE",
@@ -680,12 +713,25 @@ export async function updateScheduleRules(
   return json.data;
 }
 
+export interface CreatePeriodePenilaiInput {
+  pegawaiId: string;
+  kategori: "D" | "A" | "R" | "B";
+  kanal?: "mail" | "wa" | "both";
+}
+
+export interface CreatePeriodeAlumniAssignmentInput {
+  pegawaiId: string;
+  penilai?: CreatePeriodePenilaiInput[];
+}
+
 export async function createPeriode(payload: {
   nama: string;
   pelatihanId: string;
   startDate: string;
   endDate: string;
   status?: string;
+  alumniPegawaiIds?: string[];
+  alumniAssignments?: CreatePeriodeAlumniAssignmentInput[];
 }): Promise<PeriodeEvaluasiItem> {
   const res = await fetch(`${API_BASE_URL}/periode`, {
     method: "POST",
@@ -733,6 +779,34 @@ export async function fetchAlumniList(periodeId?: string): Promise<AlumniItem[]>
   return json.data || [];
 }
 
+export async function addAlumniToPeriode(
+  periodeId: string,
+  pegawaiIds: string[]
+): Promise<AlumniItem[]> {
+  const res = await fetch(
+    `${API_BASE_URL}/periode/${encodeURIComponent(periodeId)}/alumni`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeader(),
+      },
+      body: JSON.stringify({ pegawaiIds }),
+    }
+  );
+
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(
+      errorBody.message ||
+        `Gagal menambahkan peserta alumni ke periode: HTTP ${res.status}`
+    );
+  }
+
+  const json: ApiResponse<AlumniItem[]> = await res.json();
+  return json.data || [];
+}
+
 export async function fetchAlumniDetail(id: string): Promise<{
   alumni: any;
   penilaiList: any[];
@@ -755,6 +829,33 @@ export async function fetchAlumniDetail(id: string): Promise<{
 
   const json: ApiResponse<{ alumni: any; penilaiList: any[] }> = await res.json();
   return json.data;
+}
+
+export async function addPenilaiBatch(
+  alumniId: string,
+  items: { pegawaiId: string; kategori: "D" | "A" | "R" | "B"; kanal?: "mail" | "wa" | "both" }[]
+): Promise<any[]> {
+  const res = await fetch(
+    `${API_BASE_URL}/alumni/${encodeURIComponent(alumniId)}/penilai`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeader(),
+      },
+      body: JSON.stringify({ items }),
+    }
+  );
+
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(
+      errorBody.message || `Gagal menambahkan penilai: HTTP ${res.status}`
+    );
+  }
+
+  const json: ApiResponse<any[]> = await res.json();
+  return json.data || [];
 }
 
 export async function gantiPenilai(
@@ -1400,5 +1501,188 @@ export async function syncSIKPegawaiIndividual(payload: {
     throw new Error(errorBody.message || `Gagal menyinkronkan pegawai dari SI-K: HTTP ${res.status}`);
   }
   const json: ApiResponse<SIKIndividualSyncResponse> = await res.json();
+  return json.data;
+}
+
+
+// ==========================================
+// INSTRUMEN FULL EDIT & DELETE API HELPERS
+// ==========================================
+
+export async function updatePelatihan(
+  id: string,
+  payload: { nama: string; useInstrumenInti?: boolean; deskripsi?: string }
+): Promise<JenisPelatihanItem> {
+  const res = await fetch(`${API_BASE_URL}/instrumen/pelatihan/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `Gagal memperbarui pelatihan: HTTP ${res.status}`);
+  }
+  const json: ApiResponse<JenisPelatihanItem> = await res.json();
+  return json.data;
+}
+
+export async function deletePelatihan(id: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/instrumen/pelatihan/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `Gagal menghapus pelatihan: HTTP ${res.status}`);
+  }
+}
+
+export async function updateFokus(
+  id: string,
+  payload: { title: string; isIsianTerbuka?: boolean; bobot?: number }
+): Promise<FokusItem> {
+  const res = await fetch(`${API_BASE_URL}/instrumen/fokus/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `Gagal memperbarui fokus: HTTP ${res.status}`);
+  }
+  const json: ApiResponse<FokusItem> = await res.json();
+  return json.data;
+}
+
+export async function deleteFokus(id: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/instrumen/fokus/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `Gagal menghapus fokus: HTTP ${res.status}`);
+  }
+}
+
+export async function updateSubdimensi(
+  id: string,
+  payload: { title: string }
+): Promise<SubdimensiItem> {
+  const res = await fetch(`${API_BASE_URL}/instrumen/subdimensi/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `Gagal memperbarui subdimensi: HTTP ${res.status}`);
+  }
+  const json: ApiResponse<SubdimensiItem> = await res.json();
+  return json.data;
+}
+
+export async function deleteSubdimensi(id: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/instrumen/subdimensi/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `Gagal menghapus subdimensi: HTTP ${res.status}`);
+  }
+}
+
+export async function updateIndikator(
+  id: string,
+  payload: { title: string }
+): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/instrumen/indikator/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `Gagal memperbarui indikator: HTTP ${res.status}`);
+  }
+}
+
+export async function deleteIndikator(id: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/instrumen/indikator/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `Gagal menghapus indikator: HTTP ${res.status}`);
+  }
+}
+
+
+// ==========================================
+// LAPORAN REKAP & DETAIL INDIVIDU API
+// ==========================================
+
+export interface FetchLaporanRekapParams {
+  periodeId?: string;
+  pelatihan?: string;
+  tahun?: string;
+  unitKerja?: string;
+  search?: string;
+}
+
+export async function fetchLaporanRekap(
+  params?: FetchLaporanRekapParams
+): Promise<any> {
+  const searchParams = new URLSearchParams();
+  if (params?.periodeId && !params.periodeId.toLowerCase().startsWith("semua")) {
+    searchParams.set("periodeId", params.periodeId);
+  }
+  if (params?.pelatihan && !params.pelatihan.toLowerCase().startsWith("semua")) {
+    searchParams.set("pelatihan", params.pelatihan);
+  }
+  if (params?.tahun && !params.tahun.toLowerCase().startsWith("semua")) {
+    searchParams.set("tahun", params.tahun);
+  }
+  if (params?.unitKerja && !params.unitKerja.toLowerCase().startsWith("semua")) {
+    searchParams.set("unitKerja", params.unitKerja);
+  }
+  if (params?.search && params.search.trim()) {
+    searchParams.set("search", params.search.trim());
+  }
+
+  const res = await fetch(buildApiUrl("/laporan/rekap", searchParams), {
+    method: "GET",
+    headers: { "Content-Type": "application/json", ...getAuthHeader() },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(
+      err.message || `Gagal memuat rekap laporan dari database: HTTP ${res.status}`
+    );
+  }
+  const json: ApiResponse<any> = await res.json();
+  return json.data;
+}
+
+export async function fetchLaporanDetailIndividu(alumniId: string): Promise<any> {
+  const id = alumniId || "default";
+  const res = await fetch(
+    `${API_BASE_URL}/laporan/alumni/${encodeURIComponent(id)}`,
+    {
+      method: "GET",
+      headers: { "Content-Type": "application/json", ...getAuthHeader() },
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(
+      err.message || `Gagal memuat detail hasil individu: HTTP ${res.status}`
+    );
+  }
+  const json: ApiResponse<any> = await res.json();
   return json.data;
 }

@@ -157,6 +157,26 @@ type UpdateButirRequest struct {
 	IsOpenEnded bool     `json:"isOpenEnded"`
 }
 
+type UpdatePelatihanRequest struct {
+	Nama             string `json:"nama" validate:"required"`
+	UseInstrumenInti bool   `json:"useInstrumenInti"`
+	Deskripsi        string `json:"deskripsi"`
+}
+
+type UpdateFokusRequest struct {
+	Title          string  `json:"title" validate:"required"`
+	IsIsianTerbuka bool    `json:"isIsianTerbuka"`
+	Bobot          float64 `json:"bobot"`
+}
+
+type UpdateSubdimensiRequest struct {
+	Title string `json:"title" validate:"required"`
+}
+
+type UpdateIndikatorRequest struct {
+	Title string `json:"title" validate:"required"`
+}
+
 type DuplicateInstrumenRequest struct {
 	SourcePelatihanID string `json:"sourcePelatihanId" validate:"required"`
 	TargetPelatihanID string `json:"targetPelatihanId"`
@@ -167,10 +187,18 @@ type InstrumenRepository interface {
 	ListPelatihan(ctx context.Context) ([]JenisPelatihanResponse, error)
 	GetPelatihan(ctx context.Context, id string) (*JenisPelatihanResponse, error)
 	CreatePelatihan(ctx context.Context, req *CreatePelatihanRequest) (*JenisPelatihanResponse, error)
+	UpdatePelatihan(ctx context.Context, id string, req *UpdatePelatihanRequest) (*JenisPelatihanResponse, error)
+	DeletePelatihan(ctx context.Context, id string) error
 	ListFokusByPelatihan(ctx context.Context, pelatihanID string) ([]FokusItemResponse, error)
 	CreateFokus(ctx context.Context, req *CreateFokusRequest) (*FokusItemResponse, error)
+	UpdateFokus(ctx context.Context, id string, req *UpdateFokusRequest) (*FokusItemResponse, error)
+	DeleteFokus(ctx context.Context, id string) error
 	CreateSubdimensi(ctx context.Context, req *CreateSubdimensiRequest) (*SubdimensiItemResponse, error)
+	UpdateSubdimensi(ctx context.Context, id string, req *UpdateSubdimensiRequest) (*SubdimensiItemResponse, error)
+	DeleteSubdimensi(ctx context.Context, id string) error
 	CreateIndikator(ctx context.Context, req *CreateIndikatorRequest) (*IndikatorItemResponse, error)
+	UpdateIndikator(ctx context.Context, id string, req *UpdateIndikatorRequest) (*IndikatorItemResponse, error)
+	DeleteIndikator(ctx context.Context, id string) error
 	CreateButir(ctx context.Context, butir *ButirPertanyaan) error
 	UpdateButir(ctx context.Context, id string, req *UpdateButirRequest) (*ButirPertanyaanItemResponse, error)
 	DeleteButir(ctx context.Context, id string) error
@@ -180,10 +208,18 @@ type InstrumenRepository interface {
 type InstrumenUsecase interface {
 	GetPelatihanList(ctx context.Context) ([]JenisPelatihanResponse, error)
 	CreatePelatihan(ctx context.Context, req *CreatePelatihanRequest) (*JenisPelatihanResponse, error)
+	UpdatePelatihan(ctx context.Context, id string, req *UpdatePelatihanRequest) (*JenisPelatihanResponse, error)
+	DeletePelatihan(ctx context.Context, id string) error
 	GetFokusList(ctx context.Context, pelatihanID string) ([]FokusItemResponse, error)
 	AddFokus(ctx context.Context, req *CreateFokusRequest) (*FokusItemResponse, error)
+	UpdateFokus(ctx context.Context, id string, req *UpdateFokusRequest) (*FokusItemResponse, error)
+	DeleteFokus(ctx context.Context, id string) error
 	AddSubdimensi(ctx context.Context, req *CreateSubdimensiRequest) (*SubdimensiItemResponse, error)
+	UpdateSubdimensi(ctx context.Context, id string, req *UpdateSubdimensiRequest) (*SubdimensiItemResponse, error)
+	DeleteSubdimensi(ctx context.Context, id string) error
 	AddIndikator(ctx context.Context, req *CreateIndikatorRequest) (*IndikatorItemResponse, error)
+	UpdateIndikator(ctx context.Context, id string, req *UpdateIndikatorRequest) (*IndikatorItemResponse, error)
+	DeleteIndikator(ctx context.Context, id string) error
 	AddButir(ctx context.Context, req *CreateButirRequest) (*ButirPertanyaanItemResponse, error)
 	UpdateButir(ctx context.Context, id string, req *UpdateButirRequest) (*ButirPertanyaanItemResponse, error)
 	DeleteButir(ctx context.Context, id string) error

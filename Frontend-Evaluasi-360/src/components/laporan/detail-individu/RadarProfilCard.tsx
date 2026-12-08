@@ -1,14 +1,21 @@
 "use client";
 
 import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { RadarFokusScore } from "./types";
 
 interface RadarProfilCardProps {
   scores: RadarFokusScore[];
+  maxScale?: number;
 }
 
-export const RadarProfilCard: React.FC<RadarProfilCardProps> = ({ scores }) => {
+const EASE_SMOOTH: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+export const RadarProfilCard: React.FC<RadarProfilCardProps> = ({
+  scores,
+  maxScale = 5,
+}) => {
+  const shouldReduceMotion = useReducedMotion();
   const [activeTooltip, setActiveTooltip] = useState<{
     label: string;
     diri: number;
@@ -20,16 +27,14 @@ export const RadarProfilCard: React.FC<RadarProfilCardProps> = ({ scores }) => {
   >("all");
 
   // Geometry constants
-  const MAX_RADIUS = 110;
-  const MAX_SCORE = 4.0;
-  const NUM_AXES = 5;
+  const MAX_RADIUS = 94;
+  const MAX_SCORE = maxScale > 0 ? maxScale : 5;
+  const NUM_AXES = Math.max(3, scores.length);
 
-  // Compute angle for axis i (-90 deg at top, clockwise)
   const getAngle = (index: number) => {
     return -Math.PI / 2 + index * ((2 * Math.PI) / NUM_AXES);
   };
 
-  // Convert score to coordinates (x, y) relative to center
   const getCoordinates = (score: number, index: number) => {
     const angle = getAngle(index);
     const radius =
@@ -39,20 +44,29 @@ export const RadarProfilCard: React.FC<RadarProfilCardProps> = ({ scores }) => {
     return { x, y };
   };
 
-  // Label coordinates (positioned safely outside MAX_RADIUS)
-  const labelPositions: {
-    x: number;
-    y: number;
-    anchor: "middle" | "start" | "end";
-  }[] = [
-    { x: 0, y: -124, anchor: "middle" },
-    { x: 124, y: -38, anchor: "middle" },
-    { x: 82, y: 106, anchor: "middle" },
-    { x: -82, y: 106, anchor: "middle" },
-    { x: -124, y: -38, anchor: "middle" },
-  ];
+  const getRingPoints = (fraction: number) => {
+    const pts: string[] = [];
+    for (let i = 0; i < NUM_AXES; i++) {
+      const angle = getAngle(i);
+      const r = MAX_RADIUS * fraction;
+      const x = Math.round(r * Math.cos(angle) * 10) / 10;
+      const y = Math.round(r * Math.sin(angle) * 10) / 10;
+      pts.push(`${x},${y}`);
+    }
+    return pts.join(" ");
+  };
 
-  // Polygon points
+  const getLabelPos = (index: number) => {
+    const angle = getAngle(index);
+    const r = MAX_RADIUS + 18;
+    const x = Math.round(r * Math.cos(angle) * 10) / 10;
+    const y = Math.round(r * Math.sin(angle) * 10) / 10;
+    let anchor: "middle" | "start" | "end" = "middle";
+    if (x > 18) anchor = "start";
+    else if (x < -18) anchor = "end";
+    return { x, y: y + (Math.abs(x) < 15 && y < 0 ? -4 : 4), anchor };
+  };
+
   const diriPoints = scores
     .map((s, i) => {
       const { x, y } = getCoordinates(s.diri, i);
@@ -67,14 +81,27 @@ export const RadarProfilCard: React.FC<RadarProfilCardProps> = ({ scores }) => {
     })
     .join(" ");
 
-  // Average calculations
-  const avgDiri = (
-    scores.reduce((sum, s) => sum + s.diri, 0) / scores.length
-  ).toFixed(2).replace(".", ",");
+  const ratedDiri = scores.filter((s) => s.diri > 0);
+  const ratedPihakLain = scores.filter((s) => s.pihakLain > 0);
 
-  const avgPihakLain = (
-    scores.reduce((sum, s) => sum + s.pihakLain, 0) / scores.length
-  ).toFixed(2).replace(".", ",");
+  const avgDiri =
+    ratedDiri.length > 0
+      ? (ratedDiri.reduce((sum, s) => sum + s.diri, 0) / ratedDiri.length)
+          .toFixed(2)
+          .replace(".", ",")
+      : "—";
+
+  const avgPihakLain =
+    ratedPihakLain.length > 0
+      ? (
+          ratedPihakLain.reduce((sum, s) => sum + s.pihakLain, 0) /
+          ratedPihakLain.length
+        )
+          .toFixed(2)
+          .replace(".", ",")
+      : "—";
+
+  const ringSteps = MAX_SCORE <= 4 ? [1, 0.75, 0.5, 0.25] : [1, 0.8, 0.6, 0.4, 0.2];
 
   return (
     <section
@@ -84,225 +111,240 @@ export const RadarProfilCard: React.FC<RadarProfilCardProps> = ({ scores }) => {
       <div className="dhi-card-header">
         <h2 className="dhi-card-title">Profil per fokus evaluasi</h2>
         <p className="dhi-card-subtitle">
-          Perbandingan penilaian diri dengan penilaian pihak lain (skala 1-4)
+          Perbandingan penilaian diri dengan penilaian pihak lain (skala 1–{MAX_SCORE})
         </p>
       </div>
 
-      <div className="dhi-radar-chart-area">
-        <svg
-          viewBox="0 0 320 280"
-          className="dhi-radar-svg"
-          aria-label="Grafik radar per fokus evaluasi"
+      {scores.length === 0 ? (
+        <div
+          style={{
+            padding: "40px 16px",
+            textAlign: "center",
+            color: "#94a3b8",
+            fontSize: "13px",
+          }}
         >
-          <g transform="translate(160,150)">
-            {/* Concentric Grid Rings */}
-            <motion.polygon
-              points="0,-110 104.6,-34 64.6,89 -64.6,89 -104.6,-34"
-              fill="none"
-              stroke="#e2e8f0"
-              strokeWidth="1"
-              initial={{ opacity: 0, scale: 0.85 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.4, delay: 0.05 }}
-            />
-            <motion.polygon
-              points="0,-82.5 78.5,-25.5 48.5,66.8 -48.5,66.8 -78.5,-25.5"
-              fill="none"
-              stroke="#e2e8f0"
-              strokeWidth="1"
-              initial={{ opacity: 0, scale: 0.85 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.4, delay: 0.1 }}
-            />
-            <motion.polygon
-              points="0,-55 52.3,-17 32.3,44.5 -32.3,44.5 -52.3,-17"
-              fill="none"
-              stroke="#e2e8f0"
-              strokeWidth="1"
-              initial={{ opacity: 0, scale: 0.85 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.4, delay: 0.15 }}
-            />
-            <motion.polygon
-              points="0,-27.5 26.2,-8.5 16.2,22.3 -16.2,22.3 -26.2,-8.5"
-              fill="none"
-              stroke="#e2e8f0"
-              strokeWidth="1"
-              initial={{ opacity: 0, scale: 0.85 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.4, delay: 0.2 }}
-            />
-
-            {/* 5 Radial Axis Lines */}
-            <line x1="0" y1="0" x2="0" y2="-110" stroke="#cbd5e1" strokeWidth="1" strokeDasharray="2 2" />
-            <line x1="0" y1="0" x2="104.6" y2="-34" stroke="#e2e8f0" strokeWidth="1" />
-            <line x1="0" y1="0" x2="64.6" y2="89" stroke="#e2e8f0" strokeWidth="1" />
-            <line x1="0" y1="0" x2="-64.6" y2="89" stroke="#e2e8f0" strokeWidth="1" />
-            <line x1="0" y1="0" x2="-104.6" y2="-34" stroke="#e2e8f0" strokeWidth="1" />
-
-            {/* Scale Labels along top axis */}
-            <text x="5" y="-110" className="dhi-radar-scale-text">4,0</text>
-            <text x="5" y="-82.5" className="dhi-radar-scale-text">3,0</text>
-            <text x="5" y="-55" className="dhi-radar-scale-text">2,0</text>
-            <text x="5" y="-27.5" className="dhi-radar-scale-text">1,0</text>
-
-            {/* Polygon: Diri Sendiri (Solid Navy with light blue fill) */}
-            <motion.polygon
-              points={diriPoints}
-              fill="rgba(31,111,209,0.16)"
-              stroke="#0B2E59"
-              strokeWidth={highlightedSeries === "diri" ? 2.6 : 1.8}
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{
-                opacity: highlightedSeries === "pihakLain" ? 0.3 : 1,
-                scale: 1,
-              }}
-              transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-            />
-
-            {/* Polygon: Pihak Lain (Dashed Orange) */}
-            <motion.polygon
-              points={pihakLainPoints}
-              fill="none"
-              stroke="#D97706"
-              strokeWidth={highlightedSeries === "pihakLain" ? 2.6 : 1.8}
-              strokeDasharray="4 3"
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{
-                opacity: highlightedSeries === "diri" ? 0.3 : 1,
-                scale: 1,
-              }}
-              transition={{
-                duration: 0.55,
-                delay: 0.08,
-                ease: [0.16, 1, 0.3, 1],
-              }}
-            />
-
-            {/* Dots: Diri Sendiri */}
-            {scores.map((s, idx) => {
-              const { x, y } = getCoordinates(s.diri, idx);
-              return (
-                <motion.circle
-                  key={`dot-diri-${s.id}`}
-                  cx={x}
-                  cy={y}
-                  r="3.5"
-                  fill="#0B2E59"
-                  stroke="#ffffff"
-                  strokeWidth="1.2"
-                  style={{ cursor: "pointer" }}
-                  whileHover={{ r: 5.5 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 25 }}
-                  onMouseEnter={() =>
-                    setActiveTooltip({
-                      label: s.label,
-                      diri: s.diri,
-                      pihakLain: s.pihakLain,
-                    })
-                  }
-                  onMouseLeave={() => setActiveTooltip(null)}
+          Belum ada data fokus evaluasi untuk ditampilkan pada grafik radar.
+        </div>
+      ) : (
+        <div className="dhi-radar-chart-area">
+          <svg
+            viewBox="0 0 340 256"
+            className="dhi-radar-svg"
+            aria-label="Grafik radar per fokus evaluasi"
+          >
+            <g transform="translate(170,132)">
+              {/* Static Concentric Grid Rings (no re-jank on switch) */}
+              {ringSteps.map((frac) => (
+                <polygon
+                  key={`ring-${frac}`}
+                  points={getRingPoints(frac)}
+                  fill="none"
+                  stroke="#e2e8f0"
+                  strokeWidth="1"
                 />
-              );
-            })}
+              ))}
 
-            {/* Dots: Pihak Lain */}
-            {scores.map((s, idx) => {
-              const { x, y } = getCoordinates(s.pihakLain, idx);
-              return (
-                <motion.circle
-                  key={`dot-pihak-${s.id}`}
-                  cx={x}
-                  cy={y}
-                  r="3.5"
-                  fill="#D97706"
-                  stroke="#ffffff"
-                  strokeWidth="1.2"
-                  style={{ cursor: "pointer" }}
-                  whileHover={{ r: 5.5 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 25 }}
-                  onMouseEnter={() =>
-                    setActiveTooltip({
-                      label: s.label,
-                      diri: s.diri,
-                      pihakLain: s.pihakLain,
-                    })
-                  }
-                  onMouseLeave={() => setActiveTooltip(null)}
-                />
-              );
-            })}
-
-            {/* Axis Category Labels */}
-            {scores.map((s, idx) => {
-              const pos = labelPositions[idx] || {
-                x: 0,
-                y: 0,
-                anchor: "middle",
-              };
-              return (
-                <text
-                  key={`label-${s.id}`}
-                  x={pos.x}
-                  y={pos.y}
-                  textAnchor={pos.anchor}
-                  fontSize="11"
-                  fill="#334155"
-                  fontWeight="600"
-                >
-                  {s.label}
-                </text>
-              );
-            })}
-
-            {/* Interactive Tooltip Overlay */}
-            <AnimatePresence>
-              {activeTooltip && (
-                <motion.g
-                  transform="translate(0, -12)"
-                  initial={{ opacity: 0, scale: 0.9, y: -4 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.9, y: -4 }}
-                  transition={{ duration: 0.18 }}
-                >
-                  <rect
-                    x="-75"
-                    y="-30"
-                    width="150"
-                    height="40"
-                    rx="8"
-                    fill="#081A33"
-                    opacity="0.96"
-                    stroke="#1E293B"
+              {/* Radial Axis Lines */}
+              {Array.from({ length: NUM_AXES }).map((_, idx) => {
+                const { x, y } = getCoordinates(MAX_SCORE, idx);
+                return (
+                  <line
+                    key={`axis-${idx}`}
+                    x1="0"
+                    y1="0"
+                    x2={x}
+                    y2={y}
+                    stroke={idx === 0 ? "#cbd5e1" : "#e2e8f0"}
                     strokeWidth="1"
+                    strokeDasharray={idx === 0 ? "2 2" : undefined}
                   />
-                  <text
-                    x="0"
-                    y="-16"
-                    textAnchor="middle"
-                    fill="#ffffff"
-                    fontSize="10"
-                    fontWeight="700"
-                  >
-                    {activeTooltip.label}
+                );
+              })}
+
+              {/* Scale Labels along top axis */}
+              {ringSteps.map((frac) => {
+                const val = MAX_SCORE * frac;
+                const y = -MAX_RADIUS * frac;
+                return (
+                  <text key={`scale-${frac}`} x="5" y={y} className="dhi-radar-scale-text">
+                    {val.toFixed(1).replace(".", ",")}
                   </text>
+                );
+              })}
+
+              {/* Polygon: Diri Sendiri */}
+              {ratedDiri.length > 0 && (
+                <motion.polygon
+                  points={diriPoints}
+                  fill="rgba(31,111,209,0.16)"
+                  stroke="#0B2E59"
+                  initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.92 }}
+                  animate={{
+                    opacity: highlightedSeries === "pihakLain" ? 0.25 : 1,
+                    scale: 1,
+                    strokeWidth: highlightedSeries === "diri" ? 2.5 : 1.8,
+                  }}
+                  transition={{ duration: 0.3, ease: EASE_SMOOTH }}
+                />
+              )}
+
+              {/* Polygon: Pihak Lain */}
+              {ratedPihakLain.length > 0 && (
+                <motion.polygon
+                  points={pihakLainPoints}
+                  fill="none"
+                  stroke="#D97706"
+                  strokeDasharray="4 3"
+                  initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.92 }}
+                  animate={{
+                    opacity: highlightedSeries === "diri" ? 0.25 : 1,
+                    scale: 1,
+                    strokeWidth: highlightedSeries === "pihakLain" ? 2.5 : 1.8,
+                  }}
+                  transition={{ duration: 0.3, delay: 0.04, ease: EASE_SMOOTH }}
+                />
+              )}
+
+              {/* Dots: Diri Sendiri */}
+              {scores.map((s, idx) => {
+                if (s.diri <= 0) return null;
+                const { x, y } = getCoordinates(s.diri, idx);
+                return (
+                  <motion.circle
+                    key={`dot-diri-${s.id}`}
+                    r="3.5"
+                    fill="#0B2E59"
+                    stroke="#ffffff"
+                    strokeWidth="1.2"
+                    style={{ cursor: "pointer" }}
+                    animate={{
+                      cx: x,
+                      cy: y,
+                      opacity: highlightedSeries === "pihakLain" ? 0.3 : 1,
+                    }}
+                    whileHover={shouldReduceMotion ? undefined : { scale: 1.45 }}
+                    transition={{ duration: 0.25, ease: EASE_SMOOTH }}
+                    onMouseEnter={() =>
+                      setActiveTooltip({
+                        label: s.label,
+                        diri: s.diri,
+                        pihakLain: s.pihakLain,
+                      })
+                    }
+                    onMouseLeave={() => setActiveTooltip(null)}
+                  />
+                );
+              })}
+
+              {/* Dots: Pihak Lain */}
+              {scores.map((s, idx) => {
+                if (s.pihakLain <= 0) return null;
+                const { x, y } = getCoordinates(s.pihakLain, idx);
+                return (
+                  <motion.circle
+                    key={`dot-pihak-${s.id}`}
+                    r="3.5"
+                    fill="#D97706"
+                    stroke="#ffffff"
+                    strokeWidth="1.2"
+                    style={{ cursor: "pointer" }}
+                    animate={{
+                      cx: x,
+                      cy: y,
+                      opacity: highlightedSeries === "diri" ? 0.3 : 1,
+                    }}
+                    whileHover={shouldReduceMotion ? undefined : { scale: 1.45 }}
+                    transition={{ duration: 0.25, ease: EASE_SMOOTH }}
+                    onMouseEnter={() =>
+                      setActiveTooltip({
+                        label: s.label,
+                        diri: s.diri,
+                        pihakLain: s.pihakLain,
+                      })
+                    }
+                    onMouseLeave={() => setActiveTooltip(null)}
+                  />
+                );
+              })}
+
+              {/* Axis Category Labels */}
+              {scores.map((s, idx) => {
+                const pos = getLabelPos(idx);
+                return (
                   <text
-                    x="0"
-                    y="-3"
-                    textAnchor="middle"
-                    fill="#93C5FD"
-                    fontSize="9.5"
+                    key={`label-${s.id}`}
+                    x={pos.x}
+                    y={pos.y}
+                    textAnchor={pos.anchor}
+                    fontSize="10.5"
+                    fill="#334155"
                     fontWeight="600"
                   >
-                    Diri: {activeTooltip.diri.toFixed(2).replace(".", ",")} &bull; Pihak Lain:{" "}
-                    {activeTooltip.pihakLain.toFixed(2).replace(".", ",")}
+                    <title>{s.label}</title>
+                    {s.shortLabel || s.label}
                   </text>
-                </motion.g>
-              )}
-            </AnimatePresence>
-          </g>
-        </svg>
-      </div>
+                );
+              })}
+
+              {/* Interactive Tooltip Overlay */}
+              <AnimatePresence>
+                {activeTooltip && (
+                  <motion.g
+                    transform="translate(0, -12)"
+                    initial={{ opacity: 0, scale: 0.94 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.94 }}
+                    transition={{ duration: 0.14, ease: EASE_SMOOTH }}
+                    style={{ pointerEvents: "none" }}
+                  >
+                    <rect
+                      x="-92"
+                      y="-30"
+                      width="184"
+                      height="40"
+                      rx="8"
+                      fill="#081A33"
+                      opacity="0.96"
+                      stroke="#1E293B"
+                      strokeWidth="1"
+                    />
+                    <text
+                      x="0"
+                      y="-16"
+                      textAnchor="middle"
+                      fill="#ffffff"
+                      fontSize="9.5"
+                      fontWeight="700"
+                    >
+                      {activeTooltip.label.length > 28
+                        ? `${activeTooltip.label.slice(0, 27)}…`
+                        : activeTooltip.label}
+                    </text>
+                    <text
+                      x="0"
+                      y="-3"
+                      textAnchor="middle"
+                      fill="#93C5FD"
+                      fontSize="9.5"
+                      fontWeight="600"
+                    >
+                      Diri:{" "}
+                      {activeTooltip.diri > 0
+                        ? activeTooltip.diri.toFixed(2).replace(".", ",")
+                        : "—"}{" "}
+                      &bull; Pihak Lain:{" "}
+                      {activeTooltip.pihakLain > 0
+                        ? activeTooltip.pihakLain.toFixed(2).replace(".", ",")
+                        : "—"}
+                    </text>
+                  </motion.g>
+                )}
+              </AnimatePresence>
+            </g>
+          </svg>
+        </div>
+      )}
 
       {/* Interactive Legend with Average Score Pills */}
       <div className="dhi-radar-legend">

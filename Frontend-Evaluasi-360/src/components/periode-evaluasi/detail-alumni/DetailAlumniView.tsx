@@ -1,20 +1,21 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
-import { useSearchParams } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
+import { Loader2, AlertCircle, Users, UserPlus, Search, Check, X } from "lucide-react";
 import "./detail-alumni.css";
 import {
-  INITIAL_ALUMNI,
-  INITIAL_PENILAI_LIST,
-  CANDIDATE_REPLACEMENT_LIST,
   PenilaiItem,
   CandidatePegawai,
   AlumniProfile,
 } from "./types";
+import type { AlumniItem } from "@/types";
 import {
+  fetchAlumniList,
   fetchAlumniDetail,
   fetchPegawaiList,
+  addAlumniToPeriode,
+  addPenilaiBatch,
   gantiPenilai,
   batalkanPenugasan,
   kirimPengingatPenugasan,
@@ -25,7 +26,7 @@ import { KelengkapanPenilaiCard } from "./KelengkapanPenilaiCard";
 import { AmbangKerahasiaanCard } from "./AmbangKerahasiaanCard";
 import { AksiPeriodeCard } from "./AksiPeriodeCard";
 import { PenilaiActionMenu } from "./PenilaiActionMenu";
-import { ModalGantiPenilai } from "./ModalGantiPenilai";
+import { ModalGantiPenilai, SelectedAddPenilai } from "./ModalGantiPenilai";
 import { ModalBatalkanPenugasan } from "./ModalBatalkanPenugasan";
 
 interface ToastInfo {
@@ -36,12 +37,17 @@ interface ToastInfo {
 
 export const DetailAlumniView: React.FC = () => {
   const searchParams = useSearchParams();
-  const alumniId = searchParams.get("id") || "alm-1";
+  const router = useRouter();
+  const paramId = searchParams.get("id") || "";
+  const paramPeriodeId = searchParams.get("periodeId") || "";
 
-  const [alumni, setAlumni] = useState<AlumniProfile>(INITIAL_ALUMNI);
-  const [penilaiList, setPenilaiList] = useState<PenilaiItem[]>(INITIAL_PENILAI_LIST);
-  const [candidates, setCandidates] = useState<CandidatePegawai[]>(CANDIDATE_REPLACEMENT_LIST);
+  const [periodeAlumniList, setPeriodeAlumniList] = useState<AlumniItem[]>([]);
+  const [activeAlumniId, setActiveAlumniId] = useState<string>(paramId);
+  const [alumni, setAlumni] = useState<AlumniProfile | null>(null);
+  const [penilaiList, setPenilaiList] = useState<PenilaiItem[]>([]);
+  const [candidates, setCandidates] = useState<CandidatePegawai[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   // Popover menu state
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -52,6 +58,12 @@ export const DetailAlumniView: React.FC = () => {
   const [isModalGantiOpen, setIsModalGantiOpen] = useState(false);
   const [isModalBatalOpen, setIsModalBatalOpen] = useState(false);
   const [modalTargetPenilai, setModalTargetPenilai] = useState<PenilaiItem | null>(null);
+
+  // Add alumni to periode modal state
+  const [isAddAlumniOpen, setIsAddAlumniOpen] = useState(false);
+  const [selectedNewPegawaiIds, setSelectedNewPegawaiIds] = useState<string[]>([]);
+  const [addAlumniSearch, setAddAlumniSearch] = useState("");
+  const [isAddingAlumni, setIsAddingAlumni] = useState(false);
 
   // Toast state
   const [toast, setToast] = useState<ToastInfo | null>(null);
@@ -64,49 +76,25 @@ export const DetailAlumniView: React.FC = () => {
     }, 4500);
   };
 
-  // Load real alumni detail and replacement candidates from live backend
+  // Load real alumni detail and replacement candidates from live PostgreSQL backend
   const loadData = useCallback(async () => {
     try {
       setIsLoading(true);
-      const detail = await fetchAlumniDetail(alumniId);
-      if (detail && detail.alumni) {
-        const a = detail.alumni;
-        const initials = a.nama
-          ? a.nama
-              .split(" ")
-              .slice(0, 2)
-              .map((x: string) => x[0])
-              .join("")
-          : "AL";
+      setError(null);
 
-        setAlumni({
-          nama: a.nama || "Alumni",
-          nip: a.nip || "-",
-          jabatan: "Alumni Pelatihan",
-          unitKerja: a.unitKerja || "Ditjen Perhubungan Laut",
-          avatarText: initials,
-          lulusLms: a.selesaiLms || "-",
-          sharingKms: a.sharingKms || "-",
-          masaPengisian: a.jatuhTempo || "-",
-          periodeNama: a.pelatihan || "Latsar CPNS",
-        });
-      }
-
-      if (detail && detail.penilaiList && detail.penilaiList.length > 0) {
-        setPenilaiList(detail.penilaiList);
-      }
-
-      // Load candidates from live pegawai list
-      const pegList = await fetchPegawaiList({ limit: 50 });
+      // Always load pegawai candidates so user can add alumni even if periode is currently empty
+      const pegList = await fetchPegawaiList({ limit: 200 });
       if (pegList && pegList.items) {
         setCandidates(
           pegList.items.map((p) => {
             const inisial = p.nama
               ? p.nama
                   .split(" ")
+                  .filter(Boolean)
                   .slice(0, 2)
                   .map((x) => x[0])
                   .join("")
+                  .toUpperCase()
               : "PG";
             return {
               id: p.id,
@@ -119,12 +107,78 @@ export const DetailAlumniView: React.FC = () => {
           })
         );
       }
+
+      // Load alumni list scoped to periodeId (if provided) so we always match the selected periode
+      const list = await fetchAlumniList(paramPeriodeId || undefined);
+      setPeriodeAlumniList(list);
+
+      let targetId = paramId;
+      if (!targetId) {
+        if (list.length === 0) {
+          setAlumni(null);
+          setPenilaiList([]);
+          setActiveAlumniId("");
+          setError(
+            paramPeriodeId
+              ? "Belum ada peserta alumni yang terdaftar pada periode evaluasi ini."
+              : "Belum ada data alumni evaluasi di database."
+          );
+          return;
+        }
+        targetId = list[0].id;
+      }
+
+      setActiveAlumniId(targetId);
+      const detail = await fetchAlumniDetail(targetId);
+      if (detail && detail.alumni) {
+        const a = detail.alumni;
+        const initials = a.nama
+          ? a.nama
+              .split(" ")
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((x: string) => x[0])
+              .join("")
+              .toUpperCase()
+          : "AL";
+
+        setAlumni({
+          nama: a.nama || "-",
+          nip: a.nip || "-",
+          jabatan: a.jabatan || "-",
+          unitKerja: a.unitKerja || "-",
+          avatarText: initials,
+          lulusLms: a.selesaiLms || "-",
+          sharingKms: a.sharingKms || "-",
+          masaPengisian: a.masaPengisian || a.jatuhTempo || "-",
+          periodeNama: a.periodeNama || a.pelatihan || "-",
+        });
+      } else {
+        setAlumni(null);
+      }
+
+      setPenilaiList(Array.isArray(detail?.penilaiList) ? detail.penilaiList : []);
     } catch (err: unknown) {
-      console.error("Gagal memuat detail alumni:", err);
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Gagal memuat detail penugasan alumni dari database.";
+      setError(msg);
+      setAlumni(null);
+      setPenilaiList([]);
     } finally {
       setIsLoading(false);
     }
-  }, [alumniId]);
+  }, [paramId, paramPeriodeId]);
+
+  const handleSelectAlumniInPeriode = (newAlumniId: string) => {
+    const qs = new URLSearchParams();
+    qs.set("id", newAlumniId);
+    if (paramPeriodeId) qs.set("periodeId", paramPeriodeId);
+    router.replace(`/periode-evaluasi/detail-alumni?${qs.toString()}`, {
+      scroll: false,
+    });
+  };
 
   useEffect(() => {
     loadData();
@@ -229,6 +283,29 @@ export const DetailAlumniView: React.FC = () => {
     }
   };
 
+  // Real action: Add multiple evaluators to alumni in PostgreSQL
+  const handleConfirmAddMultiple = async (items: SelectedAddPenilai[]) => {
+    if (!activeAlumniId || items.length === 0) return;
+    try {
+      const updatedList = await addPenilaiBatch(
+        activeAlumniId,
+        items.map((x) => ({
+          pegawaiId: x.candidate.id,
+          kategori: x.kategori,
+          kanal: "both",
+        }))
+      );
+      setPenilaiList(updatedList);
+      showToast(
+        `${items.length} penilai baru berhasil ditambahkan ke database dan diterbitkan ke Penilaian Aktif.`,
+        "success"
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal menambahkan penilai.";
+      showToast(msg, "warning");
+    }
+  };
+
   // Bulk actions
   const handleKirimSemuaPengingat = async () => {
     const pendingList = penilaiList.filter((p) => p.status !== "Selesai");
@@ -265,10 +342,280 @@ export const DetailAlumniView: React.FC = () => {
   };
 
   const handleKeluarkanDariPeriode = () => {
+    if (!alumni) return;
     if (confirm(`Apakah Anda yakin ingin mengeluarkan ${alumni.nama} dari periode evaluasi ini?`)) {
       showToast(`${alumni.nama} telah dikeluarkan dari periode evaluasi.`, "warning");
     }
   };
+
+  const existingNips = useMemo(
+    () => new Set(periodeAlumniList.map((a) => a.nip)),
+    [periodeAlumniList]
+  );
+
+  const filteredAddCandidates = useMemo(() => {
+    const q = addAlumniSearch.trim().toLowerCase();
+    return candidates.filter((c) => {
+      if (existingNips.has(c.nip)) return false;
+      if (!q) return true;
+      return (
+        c.nama.toLowerCase().includes(q) ||
+        c.nip.toLowerCase().includes(q) ||
+        (c.unitKerja || "").toLowerCase().includes(q) ||
+        (c.jabatan || "").toLowerCase().includes(q)
+      );
+    });
+  }, [candidates, existingNips, addAlumniSearch]);
+
+  const handleConfirmAddAlumni = async () => {
+    if (!paramPeriodeId || selectedNewPegawaiIds.length === 0) return;
+    setIsAddingAlumni(true);
+    try {
+      const updated = await addAlumniToPeriode(paramPeriodeId, selectedNewPegawaiIds);
+      setIsAddAlumniOpen(false);
+      setSelectedNewPegawaiIds([]);
+      setAddAlumniSearch("");
+      showToast(
+        `${selectedNewPegawaiIds.length} peserta alumni dan penugasan penilainya berhasil ditambahkan ke periode.`
+      );
+      if (updated.length > 0 && !activeAlumniId) {
+        handleSelectAlumniInPeriode(updated[0].id);
+      }
+      await loadData();
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Gagal menambahkan peserta alumni ke periode.";
+      showToast(msg, "warning");
+    } finally {
+      setIsAddingAlumni(false);
+    }
+  };
+
+  const addAlumniModal = isAddAlumniOpen && paramPeriodeId && (
+    <div
+      className="dash-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      onClick={() => !isAddingAlumni && setIsAddAlumniOpen(false)}
+    >
+      <div
+        className="dash-modal-container"
+        style={{ maxWidth: 520, width: "100%", maxHeight: "85vh", display: "flex", flexDirection: "column" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="dash-modal-header">
+          <div>
+            <span className="dash-modal-pill">Penugasan Peserta 360</span>
+            <h3 className="dash-modal-title">Tambah Peserta Alumni ke Periode</h3>
+            <p className="dash-modal-subtitle">
+              Penilai (Diri Sendiri + Atasan/Rekan/Bawahan) otomatis dibuat dan masuk ke Penilaian Aktif
+            </p>
+          </div>
+          <button
+            type="button"
+            className="dash-modal-close-btn"
+            onClick={() => setIsAddAlumniOpen(false)}
+            disabled={isAddingAlumni}
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="pm-form" style={{ overflowY: "auto", flex: 1 }}>
+          <div style={{ position: "relative" }}>
+            <Search
+              size={14}
+              style={{
+                position: "absolute",
+                left: 10,
+                top: "50%",
+                transform: "translateY(-50%)",
+                color: "#94A3B8",
+                pointerEvents: "none",
+              }}
+            />
+            <input
+              type="search"
+              className="pm-input"
+              style={{ paddingLeft: 32, height: 36, fontSize: "12.5px" }}
+              placeholder="Cari nama, NIP, atau unit kerja pegawai..."
+              value={addAlumniSearch}
+              onChange={(e) => setAddAlumniSearch(e.target.value)}
+            />
+          </div>
+
+          <div
+            style={{
+              border: "1px solid #E2E8F0",
+              borderRadius: 10,
+              maxHeight: 260,
+              overflowY: "auto",
+              background: "#F8FAFC",
+            }}
+          >
+            {filteredAddCandidates.length === 0 ? (
+              <div style={{ padding: "24px", textAlign: "center", fontSize: "12.5px", color: "#94A3B8" }}>
+                Semua pegawai yang cocok sudah terdaftar di periode ini.
+              </div>
+            ) : (
+              filteredAddCandidates.map((c) => {
+                const checked = selectedNewPegawaiIds.includes(c.id);
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() =>
+                      setSelectedNewPegawaiIds((prev) =>
+                        prev.includes(c.id)
+                          ? prev.filter((x) => x !== c.id)
+                          : [...prev, c.id]
+                      )
+                    }
+                    style={{
+                      width: "100%",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 10,
+                      padding: "9px 12px",
+                      border: "none",
+                      borderBottom: "1px solid #E2E8F0",
+                      background: checked ? "#EFF6FF" : "#FFFFFF",
+                      textAlign: "left",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 16,
+                        height: 16,
+                        borderRadius: 4,
+                        border: checked ? "1px solid #1F6FD1" : "1px solid #CBD5E1",
+                        background: checked ? "#1F6FD1" : "#FFFFFF",
+                        color: "#FFFFFF",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {checked && <Check size={11} strokeWidth={3} />}
+                    </span>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontSize: "12.5px", fontWeight: 600, color: "#0F172A" }}>
+                        {c.nama}
+                      </div>
+                      <div style={{ fontSize: "11px", color: "#64748B" }}>
+                        {c.nip} &bull; {c.unitKerja || c.jabatan}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        <div className="dash-modal-footer">
+          <button
+            type="button"
+            className="dash-btn-outline"
+            onClick={() => setIsAddAlumniOpen(false)}
+            disabled={isAddingAlumni}
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            className="dash-btn-primary"
+            onClick={handleConfirmAddAlumni}
+            disabled={isAddingAlumni || selectedNewPegawaiIds.length === 0}
+          >
+            {isAddingAlumni ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : (
+              <UserPlus size={15} />
+            )}
+            <span>
+              {isAddingAlumni
+                ? "Menyimpan..."
+                : `Tambahkan (${selectedNewPegawaiIds.length})`}
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (isLoading) {
+    return (
+      <div
+        style={{
+          background: "#ffffff",
+          border: "1px solid #e2e8f0",
+          borderRadius: 14,
+          padding: "56px 20px",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          gap: 10,
+          color: "#64748b",
+          fontSize: "13px",
+        }}
+      >
+        <Loader2 size={26} className="animate-spin" color="#1d4ed8" />
+        <span>Memuat detail penugasan alumni dari database...</span>
+      </div>
+    );
+  }
+
+  if (error || !alumni) {
+    return (
+      <>
+        <div
+          style={{
+            background: "#ffffff",
+            border: "1px solid #fecaca",
+            borderRadius: 14,
+            padding: "36px 24px",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 10,
+            textAlign: "center",
+          }}
+        >
+          <AlertCircle size={26} color="#dc2626" />
+          <div style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a" }}>
+            Data Detail Alumni Tidak Tersedia
+          </div>
+          <div style={{ fontSize: "13px", color: "#64748b", maxWidth: 460 }}>
+            {error || "Alumni evaluasi tidak ditemukan di database."}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4, flexWrap: "wrap", justifyContent: "center" }}>
+            {paramPeriodeId && (
+              <button
+                type="button"
+                className="dash-btn-primary"
+                onClick={() => {
+                  setSelectedNewPegawaiIds([]);
+                  setIsAddAlumniOpen(true);
+                }}
+              >
+                <UserPlus size={15} />
+                <span>Tambah Peserta Alumni</span>
+              </button>
+            )}
+            <button type="button" className="dash-btn-outline" onClick={loadData}>
+              Coba Muat Ulang
+            </button>
+          </div>
+        </div>
+        {addAlumniModal}
+      </>
+    );
+  }
 
   return (
     <div className="da-container">
@@ -331,6 +678,59 @@ export const DetailAlumniView: React.FC = () => {
         </div>
       )}
 
+      {/* Switcher Peserta Alumni dalam Periode */}
+      {(periodeAlumniList.length > 1 || paramPeriodeId) && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10,
+            flexWrap: "wrap",
+            padding: "10px 14px",
+            background: "#ffffff",
+            border: "1px solid #e2e8f0",
+            borderRadius: 12,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, minWidth: 220 }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "12.5px", fontWeight: 600, color: "#475569", whiteSpace: "nowrap" }}>
+              <Users size={14} color="#1d4ed8" />
+              <span>Peserta Alumni ({periodeAlumniList.length}):</span>
+            </span>
+            {periodeAlumniList.length > 0 && (
+              <select
+                aria-label="Pilih Peserta Alumni pada Periode ini"
+                className="pm-select"
+                style={{ maxWidth: 420, height: 34, fontSize: "13px" }}
+                value={activeAlumniId}
+                onChange={(e) => handleSelectAlumniInPeriode(e.target.value)}
+              >
+                {periodeAlumniList.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.nama} ({a.nip}) — {a.penilai}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          {paramPeriodeId && (
+            <button
+              type="button"
+              className="dash-btn-primary"
+              style={{ height: 34, padding: "0 12px", fontSize: "12.5px" }}
+              onClick={() => {
+                setSelectedNewPegawaiIds([]);
+                setIsAddAlumniOpen(true);
+              }}
+            >
+              <UserPlus size={14} />
+              <span>Tambah Peserta</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Alumni Identity Card */}
       <AlumniIdentityCard profile={alumni} />
 
@@ -374,7 +774,9 @@ export const DetailAlumniView: React.FC = () => {
         targetPenilai={modalTargetPenilai}
         alumniNama={alumni.nama}
         candidates={candidates}
+        existingPenilai={penilaiList}
         onConfirm={handleConfirmReplace}
+        onConfirmAddMultiple={handleConfirmAddMultiple}
       />
 
       {/* Real Action Modal: Batalkan Penugasan */}
@@ -385,6 +787,8 @@ export const DetailAlumniView: React.FC = () => {
         alumniNama={alumni.nama}
         onConfirmCancel={handleConfirmCancel}
       />
+
+      {addAlumniModal}
     </div>
   );
 };

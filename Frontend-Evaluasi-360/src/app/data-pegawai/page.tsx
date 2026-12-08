@@ -30,6 +30,8 @@ import {
   updatePegawaiRelasi,
   updatePegawai,
   deletePegawaiBatch,
+  syncSIKPegawaiIndividual,
+  resetPegawaiPasswordToNIP,
 } from "@/lib/api";
 
 export default function DataPegawaiPage() {
@@ -50,6 +52,8 @@ export default function DataPegawaiPage() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState<string>("memuat...");
+  const [syncingPegawaiId, setSyncingPegawaiId] = useState<string | null>(null);
+  const [resettingPegawaiId, setResettingPegawaiId] = useState<string | null>(null);
 
   // Form state for Edit Pegawai
   const [editPegawaiForm, setEditPegawaiForm] = useState({
@@ -140,6 +144,75 @@ export default function DataPegawaiPage() {
       });
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  // Handle syncing a single employee with SI-K
+  const handleSyncSinglePegawai = async (emp: PegawaiItem) => {
+    if (!emp.nip) {
+      setNotification({
+        type: "error",
+        message: `NIP ${emp.nama} kosong sehingga tidak dapat disinkronkan dengan SI-K.`,
+      });
+      return;
+    }
+
+    setSyncingPegawaiId(emp.id);
+    try {
+      await syncSIKPegawaiIndividual({
+        nip: emp.nip,
+        triggered_by: user?.full_name || "Administrator Evaluasi 360",
+      });
+      await loadData(true);
+      setNotification({
+        type: "success",
+        message: `Data pegawai ${emp.nama} (${emp.nip}) berhasil disinkronkan dengan SI-K.`,
+      });
+    } catch (err: unknown) {
+      setNotification({
+        type: "error",
+        message:
+          err instanceof Error
+            ? err.message
+            : `Gagal menyinkronkan ${emp.nama} dengan SI-K.`,
+      });
+    } finally {
+      setSyncingPegawaiId(null);
+    }
+  };
+
+  // Handle resetting an employee's password to their NIP
+  const handleResetPasswordToNIP = async (emp: PegawaiItem) => {
+    if (!emp.nip) {
+      setNotification({
+        type: "error",
+        message: `NIP ${emp.nama} kosong sehingga kata sandi tidak dapat direset.`,
+      });
+      return;
+    }
+
+    const ok = confirm(
+      `Reset kata sandi ${emp.nama} ke NIP (${emp.nip})?\nPegawai dapat login menggunakan NIP sebagai username dan password.`
+    );
+    if (!ok) return;
+
+    setResettingPegawaiId(emp.id);
+    try {
+      await resetPegawaiPasswordToNIP(emp.id, emp.nip);
+      setNotification({
+        type: "success",
+        message: `Kata sandi ${emp.nama} berhasil direset ke NIP (${emp.nip}). Login menggunakan NIP sebagai username dan password.`,
+      });
+    } catch (err: unknown) {
+      setNotification({
+        type: "error",
+        message:
+          err instanceof Error
+            ? err.message
+            : `Gagal mereset kata sandi ${emp.nama}.`,
+      });
+    } finally {
+      setResettingPegawaiId(null);
     }
   };
 
@@ -420,8 +493,12 @@ export default function DataPegawaiPage() {
                 data={pegawaiList}
                 isLoading={isLoading}
                 selectedEmployee={selectedEmployee}
+                syncingPegawaiId={syncingPegawaiId}
+                resettingPegawaiId={resettingPegawaiId}
                 onSelectEmployee={(emp) => setSelectedEmployee(emp)}
                 onDeleteEmployees={handleDeleteEmployees}
+                onSyncPegawai={handleSyncSinglePegawai}
+                onResetPassword={handleResetPasswordToNIP}
               />
             </div>
 
@@ -433,9 +510,13 @@ export default function DataPegawaiPage() {
                     allPegawai={pegawaiList}
                     currentUserRole={user?.role}
                     isSaving={isSaving}
+                    isSyncingPegawai={syncingPegawaiId === selectedEmployee.id}
+                    isResettingPassword={resettingPegawaiId === selectedEmployee.id}
                     onClose={() => setSelectedEmployee(null)}
                     onSave={handleSaveRelasi}
                     onEditPegawai={handleOpenEditModal}
+                    onSyncPegawai={handleSyncSinglePegawai}
+                    onResetPassword={handleResetPasswordToNIP}
                     onUpdateAccess={async (empId, payload) => {
                       try {
                         const updated = await updatePegawai(empId, payload);

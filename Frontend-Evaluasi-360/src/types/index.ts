@@ -86,8 +86,11 @@ export interface PegawaiItem {
   phone?: string;
   statusRelasi: "Lengkap" | "Rekan kurang" | "Atasan kosong";
   atasan?: string;
+  atasanId?: string;
   rekanKerja: string[];
+  rekanIds?: string[];
   bawahan: string[];
+  bawahanIds?: string[];
 }
 
 export interface SyncChangeLogItem {
@@ -144,6 +147,8 @@ export interface AlumniItem {
 
 export interface PenilaianTertundaItem {
   id: string;
+  alumniId?: string;
+  periodeId?: string;
   penilaiNama: string;
   penilaiNip: string;
   alumniNama: string;

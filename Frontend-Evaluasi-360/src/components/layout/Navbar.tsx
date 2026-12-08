@@ -1,239 +1,303 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, Menu, X } from "lucide-react";
-
-interface NavItem {
-  id: string;
-  label: string;
-  href: string;
-}
-
-const navItems: NavItem[] = [
-  { id: "tentang", label: "Tentang", href: "#tentang" },
-  { id: "alur", label: "Alur Evaluasi", href: "#alur" },
-  { id: "panduan", label: "Panduan", href: "#panduan" },
-];
+import {
+  GraduationCap,
+  BookOpen,
+  Users,
+  ClipboardCheck,
+  LayoutGrid,
+  User,
+  Menu,
+  X,
+} from "lucide-react";
+import { fetchCurrentUser } from "@/lib/api";
 
 export default function Navbar() {
-  const [scrolled, setScrolled] = useState(false);
-  const [activeSection, setActiveSection] = useState<string | null>(null);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const pathname = usePathname();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [userName, setUserName] = useState<string>("");
+  const [userPhoto, setUserPhoto] = useState<string | null>(null);
 
-  const isClickScrollingRef = useRef(false);
-  const clickTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const isHome = pathname === "/";
+  const isLoginPage = pathname === "/login";
 
-  // Scroll listener for sticky elevation and precision scroll-spy
   useEffect(() => {
-    // Initial sync with URL hash if present
-    if (typeof window !== "undefined" && window.location.hash) {
-      const hashId = window.location.hash.replace("#", "");
-      if (navItems.some((item) => item.id === hashId)) {
-        setActiveSection(hashId);
+    if (typeof window === "undefined") return;
+
+    const token =
+      localStorage.getItem("access_token") ||
+      localStorage.getItem("token") ||
+      localStorage.getItem("auth_token");
+
+    if (!token) {
+      setIsLoggedIn(false);
+      setUserName("");
+      setUserPhoto(null);
+      return;
+    }
+
+    setIsLoggedIn(true);
+
+    const cached = localStorage.getItem("user");
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        setUserName(
+          parsed?.full_name || parsed?.nama_lengkap_gelar || parsed?.name || ""
+        );
+        const photo =
+          parsed?.avatar_url || parsed?.foto_url || parsed?.photo || null;
+        if (photo && typeof photo === "string" && photo.trim() !== "") {
+          setUserPhoto(photo);
+        }
+      } catch {
+        // ignore invalid cached JSON
       }
     }
 
-    let rafId: number | null = null;
-    const handleScroll = () => {
-      if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = null;
-        setScrolled(window.scrollY > 20);
-
-        // Avoid overriding active state during programmatic smooth scrolling
-        if (isClickScrollingRef.current) return;
-
-        // Bottom of page detection (highlights last section 'panduan')
-        const isAtBottom =
-          window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 100;
-        if (isAtBottom) {
-          setActiveSection("panduan");
-          return;
-        }
-
-        // Detection threshold line at 38% of viewport height (natural reading eye level)
-        const detectionLine = window.scrollY + Math.min(320, window.innerHeight * 0.38);
-
-        const sectionPositions = navItems
-          .map((item) => {
-            const el = document.getElementById(item.id);
-            if (!el) return null;
-            const top = el.getBoundingClientRect().top + window.scrollY;
-            return { id: item.id, top };
-          })
-          .filter((item): item is { id: string; top: number } => item !== null);
-
-        for (let i = sectionPositions.length - 1; i >= 0; i--) {
-          const { id, top } = sectionPositions[i];
-          if (detectionLine >= top) {
-            setActiveSection(id);
-            return;
+    fetchCurrentUser()
+      .then((user) => {
+        if (user) {
+          setIsLoggedIn(true);
+          setUserName(user.full_name || "");
+          if (user.avatar_url && user.avatar_url.trim() !== "") {
+            setUserPhoto(user.avatar_url);
           }
         }
-
-        // Above all sections (in Hero area) -> no nav item active
-        setActiveSection(null);
+      })
+      .catch(() => {
+        // Keep localStorage auth state if offline/unreachable
       });
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll();
-
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-      if (clickTimeoutRef.current) clearTimeout(clickTimeoutRef.current);
-    };
-  }, []);
-
-  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
-    e.preventDefault();
-    setActiveSection(id);
-    setMobileMenuOpen(false);
-
-    // Lock scroll spy listener during programmatic smooth scrolling
-    isClickScrollingRef.current = true;
-    if (clickTimeoutRef.current) {
-      clearTimeout(clickTimeoutRef.current);
-    }
-    clickTimeoutRef.current = setTimeout(() => {
-      isClickScrollingRef.current = false;
-    }, 850);
-
-    const targetEl = document.getElementById(id);
-    if (targetEl) {
-      const navOffset = 82;
-      const targetY = targetEl.getBoundingClientRect().top + window.scrollY - navOffset;
-
-      window.scrollTo({
-        top: Math.max(0, targetY),
-        behavior: "smooth",
-      });
-
-      window.history.pushState(null, "", `#${id}`);
-    }
-  };
-
-  const handleBrandClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (typeof window !== "undefined" && window.location.pathname === "/") {
-      e.preventDefault();
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      setActiveSection(null);
-      window.history.pushState(null, "", "/");
-    }
-  };
+  }, [pathname]);
 
   return (
-    <header className={`navbar-wrapper ${scrolled ? "scrolled" : ""}`}>
-      <div className="navbar-container">
-        {/* Left: Ministry and Brand Logo Block */}
-        <Link
-          href="/"
-          onClick={handleBrandClick}
-          className="brand-section"
-          aria-label="Beranda Penilaian 360"
-        >
-          <motion.img
-            src="/assets/fb8f4abf05d878488d8ebc06ad9d8f0f6f6320c7.png"
-            alt="Logo Kementerian Perhubungan"
-            className="brand-logo-img"
-            width={44}
-            height={44}
-            style={{ width: 44, height: 44, objectFit: "contain" }}
-            whileHover={{ scale: 1.04 }}
-            transition={{ type: "spring", stiffness: 400, damping: 20 }}
-          />
-          <div className="brand-divider" aria-hidden="true" />
-          <div className="subbrand-section">
-            <span className="subbrand-title">Penilaian 360</span>
-            <span className="subbrand-caption">PPSDM Aparatur Perhubungan</span>
-          </div>
-        </Link>
-
-        {/* Center: Desktop Navigation Links with Animated Underline */}
-        <nav className="nav-links" aria-label="Navigasi Utama">
-          {navItems.map((item) => {
-            const isActive = activeSection === item.id;
-            return (
-              <a
-                key={item.id}
-                href={item.href}
-                onClick={(e) => handleNavClick(e, item.id)}
-                className={`nav-link ${isActive ? "active" : ""}`}
-                aria-current={isActive ? "page" : undefined}
-              >
-                <span>{item.label}</span>
-                {isActive && (
-                  <motion.div
-                    layoutId="navUnderline"
-                    className="nav-active-bar"
-                    transition={{ type: "spring", stiffness: 420, damping: 30 }}
-                  />
-                )}
-              </a>
-            );
-          })}
-        </nav>
-
-        {/* Right: Authentication Action Button */}
-        <div className="nav-actions">
-          <motion.div
-            className="nav-desktop-login-wrap"
-            whileHover={{ y: -1, scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            transition={{ type: "spring", stiffness: 400, damping: 25 }}
+    <header className="cmc-nav-header">
+      <div className="cmc-nav-inner">
+        {/* Left: Branding */}
+        <div className="cmc-nav-left">
+          <Link
+            href="/"
+            className="cmc-nav-brand"
+            title="Beranda Penilaian 360 Kementerian Perhubungan"
+            aria-label="Beranda Penilaian 360 Kementerian Perhubungan"
           >
-            <Link href="/login" className="btn-nav-login">
-              <span>Masuk Aplikasi</span>
-              <ArrowRight size={16} aria-hidden="true" className="btn-arrow-icon" />
-            </Link>
-          </motion.div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/assets/kemenhub-corpu-logo.png"
+              alt="Logo Kemenhub Corporate University"
+              className="cmc-nav-logo"
+            />
 
-          {/* Mobile Menu Button */}
+            <div className="cmc-nav-brand-divider" aria-hidden="true" />
+
+            <div className="cmc-nav-brand-text">
+              <span className="cmc-nav-brand-title">Penilaian 360</span>
+              <span className="cmc-nav-brand-sub">
+                Evaluasi Pasca Pelatihan
+              </span>
+            </div>
+          </Link>
+        </div>
+
+        {/* Right: External Services, Divider, Login/Dashboard Button & Mobile Hamburger */}
+        <div className="cmc-nav-right">
+          {/* External Service Links (Desktop & Tablet) */}
+          <nav className="cmc-nav-services" aria-label="Ekosistem Layanan">
+            <Link
+              href="https://bpsdm.kemenhub.go.id/elearning/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="cmc-nav-service-link"
+              title="E-Learning LMS"
+            >
+              <GraduationCap size={16} className="cmc-icon-teal" aria-hidden="true" />
+              <span>LMS</span>
+            </Link>
+
+            <Link
+              href="https://kms.hulunautika.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="cmc-nav-service-link"
+              title="Knowledge Management System"
+            >
+              <BookOpen size={16} className="cmc-icon-blue" aria-hidden="true" />
+              <span>KMS</span>
+            </Link>
+
+            <Link
+              href="https://cmc.hulunautika.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="cmc-nav-service-link"
+              title="Coaching, Mentoring & Counseling"
+            >
+              <Users size={16} className="cmc-icon-indigo" aria-hidden="true" />
+              <span>CMC</span>
+            </Link>
+
+            <Link
+              href="/"
+              className="cmc-nav-service-link active"
+              title="Evaluasi Pasca Pelatihan 360"
+            >
+              <ClipboardCheck size={16} className="cmc-icon-navy" aria-hidden="true" />
+              <span>Penilaian 360</span>
+            </Link>
+          </nav>
+
+          {/* Divider */}
+          <div className="cmc-nav-vdivider" aria-hidden="true" />
+
+          {/* Login / Dashboard Button */}
+          {!isLoginPage && (
+            <Link
+              href={isLoggedIn ? "/dashboard" : "/login"}
+              className="cmc-nav-auth-btn"
+            >
+              {isLoggedIn ? (
+                <>
+                  {userPhoto ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={userPhoto}
+                      alt={userName || "Dashboard"}
+                      className="cmc-nav-avatar"
+                      onError={() => setUserPhoto(null)}
+                    />
+                  ) : (
+                    <LayoutGrid size={16} aria-hidden="true" />
+                  )}
+                  <span>Dashboard</span>
+                </>
+              ) : (
+                <>
+                  <User size={16} aria-hidden="true" />
+                  <span>Masuk</span>
+                </>
+              )}
+            </Link>
+          )}
+
+          {/* Mobile Hamburger Button */}
           <button
             type="button"
-            className="btn-mobile-menu"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label={mobileMenuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
-            aria-expanded={mobileMenuOpen}
+            onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+            className="cmc-nav-mobile-toggle"
+            aria-label="Menu navigasi"
+            aria-expanded={isMobileMenuOpen}
           >
-            {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+            {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Navigation Drawer */}
       <AnimatePresence>
-        {mobileMenuOpen && (
+        {isMobileMenuOpen && (
           <motion.div
-            className="mobile-drawer"
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
+            className="cmc-nav-mobile-drawer"
           >
-            <nav className="mobile-nav-list" aria-label="Menu navigasi mobile">
-              {navItems.map((item) => (
-                <a
-                  key={item.id}
-                  href={item.href}
-                  className={`mobile-nav-item ${activeSection === item.id ? "active" : ""}`}
-                  onClick={(e) => handleNavClick(e, item.id)}
-                >
-                  {item.label}
-                </a>
-              ))}
+            <Link
+              href="/"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className={`cmc-nav-mobile-link ${isHome ? "active" : ""}`}
+            >
+              Beranda
+            </Link>
+            <Link
+              href={isHome ? "#tentang" : "/#tentang"}
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="cmc-nav-mobile-link"
+            >
+              Tentang Penilaian 360
+            </Link>
+            <Link
+              href={isHome ? "#alur" : "/#alur"}
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="cmc-nav-mobile-link"
+            >
+              Alur Evaluasi
+            </Link>
+            <Link
+              href={isHome ? "#panduan" : "/#panduan"}
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="cmc-nav-mobile-link"
+            >
+              Panduan
+            </Link>
+
+            <div className="cmc-nav-mobile-section">
               <Link
-                href="/login"
-                className="btn-mobile-login"
-                onClick={() => setMobileMenuOpen(false)}
+                href="https://bpsdm.kemenhub.go.id/elearning/"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="cmc-nav-mobile-service"
               >
-                <span>Masuk Aplikasi</span>
-                <ArrowRight size={18} />
+                <GraduationCap size={16} className="cmc-icon-teal" />
+                <span>LMS (E-Learning)</span>
               </Link>
-            </nav>
+              <Link
+                href="https://kms.hulunautika.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="cmc-nav-mobile-service"
+              >
+                <BookOpen size={16} className="cmc-icon-blue" />
+                <span>KMS (Knowledge Management)</span>
+              </Link>
+              <Link
+                href="https://cmc.hulunautika.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="cmc-nav-mobile-service"
+              >
+                <Users size={16} className="cmc-icon-indigo" />
+                <span>CMC (Coaching, Mentoring &amp; Counseling)</span>
+              </Link>
+              <Link
+                href="/"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="cmc-nav-mobile-service active"
+              >
+                <ClipboardCheck size={16} className="cmc-icon-navy" />
+                <span>Penilaian 360 (Evaluasi Pasca Pelatihan)</span>
+              </Link>
+            </div>
+
+            {!isLoginPage && (
+              <div className="cmc-nav-mobile-section">
+                <Link
+                  href={isLoggedIn ? "/dashboard" : "/login"}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="cmc-nav-mobile-auth-btn"
+                >
+                  {isLoggedIn ? (
+                    <>
+                      <LayoutGrid size={16} />
+                      <span>Dashboard</span>
+                    </>
+                  ) : (
+                    <>
+                      <User size={16} />
+                      <span>Masuk dengan SIK</span>
+                    </>
+                  )}
+                </Link>
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

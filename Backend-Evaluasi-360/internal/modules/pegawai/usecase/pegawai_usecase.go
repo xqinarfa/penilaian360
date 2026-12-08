@@ -46,6 +46,10 @@ func (u *pegawaiUsecase) DeleteBatchPegawai(ctx context.Context, ids []uuid.UUID
 	return u.repo.DeleteBatch(ctx, ids)
 }
 
+func (u *pegawaiUsecase) ResetPasswordToNIP(ctx context.Context, id uuid.UUID) (*domain.PegawaiItemResponse, error) {
+	return u.repo.ResetPasswordToNIP(ctx, id)
+}
+
 func (u *pegawaiUsecase) GetSyncHistory(ctx context.Context) ([]domain.SIKSyncHistoryItem, error) {
 	return u.repo.GetSyncHistory(ctx)
 }

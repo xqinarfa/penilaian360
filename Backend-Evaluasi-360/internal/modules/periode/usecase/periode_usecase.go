@@ -26,6 +26,14 @@ func (u *periodeUsecase) CreatePeriode(ctx context.Context, req *domain.CreatePe
 	return u.repo.CreatePeriode(ctx, req)
 }
 
+func (u *periodeUsecase) AddAlumniToPeriode(ctx context.Context, periodeID string, req *domain.AddAlumniToPeriodeRequest) ([]domain.AlumniItemResponse, error) {
+	return u.repo.AddAlumniToPeriode(ctx, periodeID, req.PegawaiIDs)
+}
+
+func (u *periodeUsecase) AddPenilaiBatch(ctx context.Context, alumniID string, req *domain.AddPenilaiBatchRequest) ([]domain.PenilaiDetailItemResponse, error) {
+	return u.repo.AddPenilaiBatch(ctx, alumniID, req.Items)
+}
+
 func (u *periodeUsecase) GetAlumniList(ctx context.Context, periodeID string) ([]domain.AlumniItemResponse, error) {
 	return u.repo.ListAlumniByPeriode(ctx, periodeID)
 }

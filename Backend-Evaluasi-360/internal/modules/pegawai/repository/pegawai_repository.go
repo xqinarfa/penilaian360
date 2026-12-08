@@ -113,8 +113,11 @@ func (r *GormPegawaiRepository) FindByID(ctx context.Context, id uuid.UUID) (*do
 	_ = r.db.WithContext(ctx).Where("pegawai_id = ?", id).Find(&relasis).Error
 
 	var atasanStr string
+	var atasanID string
 	rekanList := []string{}
+	rekanIDs := []string{}
 	bawahanList := []string{}
+	bawahanIDs := []string{}
 
 	for _, rel := range relasis {
 		var target userdomain.User
@@ -123,10 +126,13 @@ func (r *GormPegawaiRepository) FindByID(ctx context.Context, id uuid.UUID) (*do
 			switch rel.RelasiType {
 			case domain.RelasiAtasan:
 				atasanStr = displayName
+				atasanID = target.ID.String()
 			case domain.RelasiRekan:
 				rekanList = append(rekanList, target.FullName)
+				rekanIDs = append(rekanIDs, target.ID.String())
 			case domain.RelasiBawahan:
 				bawahanList = append(bawahanList, target.FullName)
+				bawahanIDs = append(bawahanIDs, target.ID.String())
 			}
 		}
 	}
@@ -151,12 +157,15 @@ func (r *GormPegawaiRepository) FindByID(ctx context.Context, id uuid.UUID) (*do
 		StatusPegawai: statusPegawai,
 		StatusLabels:  statusLabels,
 		StatusRelasi:  status,
-		Atasan:       atasanStr,
-		RekanKerja:   rekanList,
-		Bawahan:      bawahanList,
-		Email:        u.Email,
-		Phone:        u.Phone,
-		AvatarURL:    u.AvatarURL,
+		Atasan:        atasanStr,
+		AtasanID:      atasanID,
+		RekanKerja:    rekanList,
+		RekanIDs:      rekanIDs,
+		Bawahan:       bawahanList,
+		BawahanIDs:    bawahanIDs,
+		Email:         u.Email,
+		Phone:         u.Phone,
+		AvatarURL:     u.AvatarURL,
 	}, nil
 }
 
@@ -269,9 +278,13 @@ func (r *GormPegawaiRepository) Create(ctx context.Context, req *domain.CreatePe
 		role = userdomain.UserRole(req.Role)
 	}
 
-	passHash := "$2b$12$U24bnnKmQC3DjibyAeOf..NgOB/iGGG6tGNhefTUEdxpTN5kkvyb6" // Default password: password123
-	if req.Password != "" {
-		if hashed, err := security.HashPassword(req.Password); err == nil {
+	rawPassword := strings.TrimSpace(req.Password)
+	if rawPassword == "" {
+		rawPassword = strings.TrimSpace(req.NIP)
+	}
+	passHash := "$2b$12$U24bnnKmQC3DjibyAeOf..NgOB/iGGG6tGNhefTUEdxpTN5kkvyb6" // Fallback if NIP empty
+	if rawPassword != "" {
+		if hashed, err := security.HashPassword(rawPassword); err == nil {
 			passHash = hashed
 		}
 	}
@@ -348,6 +361,32 @@ func (r *GormPegawaiRepository) Update(ctx context.Context, id uuid.UUID, req *d
 		if err := r.db.WithContext(ctx).Model(&user).Updates(updates).Error; err != nil {
 			return nil, err
 		}
+	}
+
+	return r.FindByID(ctx, id)
+}
+
+func (r *GormPegawaiRepository) ResetPasswordToNIP(ctx context.Context, id uuid.UUID) (*domain.PegawaiItemResponse, error) {
+	var user userdomain.User
+	if err := r.db.WithContext(ctx).First(&user, "id = ?", id).Error; err != nil {
+		return nil, sharederrors.ErrPegawaiNotFound
+	}
+
+	nip := strings.TrimSpace(user.NIP)
+	if nip == "" {
+		return nil, fmt.Errorf("NIP pegawai kosong sehingga kata sandi tidak dapat direset ke NIP")
+	}
+
+	hashed, err := security.HashPassword(nip)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := r.db.WithContext(ctx).Model(&user).Updates(map[string]interface{}{
+		"password_hash": hashed,
+		"updated_at":    time.Now(),
+	}).Error; err != nil {
+		return nil, err
 	}
 
 	return r.FindByID(ctx, id)

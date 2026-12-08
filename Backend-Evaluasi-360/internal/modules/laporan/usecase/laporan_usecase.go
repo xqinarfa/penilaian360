@@ -18,28 +18,33 @@ func (u *laporanUsecase) GetDashboard(ctx context.Context, year string) (*domain
 	return u.repo.GetDashboardMetrics(ctx, year)
 }
 
-func (u *laporanUsecase) GetRekap(ctx context.Context, periodeID string) (map[string]interface{}, error) {
-	stats, err := u.repo.GetRekapStats(ctx, periodeID)
+func (u *laporanUsecase) GetRekap(ctx context.Context, filter domain.RekapFilter) (map[string]interface{}, error) {
+	stats, err := u.repo.GetRekapStats(ctx, filter)
 	if err != nil {
 		return nil, err
 	}
 
-	fokusList, err := u.repo.GetFokusList(ctx)
+	fokusList, err := u.repo.GetFokusList(ctx, filter)
 	if err != nil {
 		return nil, err
 	}
 
-	hambatanList, err := u.repo.GetHambatanList(ctx)
+	hambatanList, err := u.repo.GetHambatanList(ctx, filter)
 	if err != nil {
 		return nil, err
 	}
 
-	unitKerjaList, err := u.repo.GetUnitKerjaHeatmap(ctx)
+	unitKerjaList, err := u.repo.GetUnitKerjaHeatmap(ctx, filter)
 	if err != nil {
 		return nil, err
 	}
 
-	hasilIndividu, err := u.repo.GetHasilIndividuList(ctx, "", periodeID)
+	hasilIndividu, err := u.repo.GetHasilIndividuList(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+
+	filterOptions, err := u.repo.GetFilterOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -50,10 +55,10 @@ func (u *laporanUsecase) GetRekap(ctx context.Context, periodeID string) (map[st
 		"hambatanList":      hambatanList,
 		"unitKerjaList":     unitKerjaList,
 		"hasilIndividuList": hasilIndividu,
+		"filterOptions":     filterOptions,
 	}, nil
 }
 
 func (u *laporanUsecase) GetDetailIndividu(ctx context.Context, alumniID string) (*domain.AlumniDetailData, error) {
 	return u.repo.GetDetailIndividu(ctx, alumniID)
 }
-

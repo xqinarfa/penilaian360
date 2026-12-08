@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, Suspense } from "react";
 import { Sidebar, Topbar } from "@/components/dashboard";
 import { DetailIndividuView } from "@/components/laporan/detail-individu";
 
@@ -26,7 +26,9 @@ export default function DetailHasilIndividuPage() {
 
         {/* Content Body */}
         <main id="konten" className="dash-content-body">
-          <DetailIndividuView />
+          <Suspense fallback={null}>
+            <DetailIndividuView />
+          </Suspense>
         </main>
       </div>
     </div>

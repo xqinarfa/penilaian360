@@ -84,6 +84,11 @@ type AlumniItemResponse struct {
 	ID                  string                    `json:"id"`
 	Nama                string                    `json:"nama"`
 	NIP                 string                    `json:"nip"`
+	Jabatan             string                    `json:"jabatan,omitempty"`
+	PeriodeID           string                    `json:"periodeId,omitempty"`
+	PeriodeNama         string                    `json:"periodeNama,omitempty"`
+	PeriodeStatus       string                    `json:"periodeStatus,omitempty"`
+	MasaPengisian       string                    `json:"masaPengisian,omitempty"`
 	Pelatihan           string                    `json:"pelatihan"`
 	SelesaiLms          string                    `json:"selesaiLms"`
 	SharingKms          string                    `json:"sharingKms"`
@@ -112,6 +117,8 @@ type PenilaiDetailItemResponse struct {
 
 type PenilaianTertundaItemResponse struct {
 	ID             string `json:"id"`
+	AlumniID       string `json:"alumniId,omitempty"`
+	PeriodeID      string `json:"periodeId,omitempty"`
 	PenilaiNama    string `json:"penilaiNama"`
 	PenilaiNip     string `json:"penilaiNip"`
 	AlumniNama     string `json:"alumniNama"`
@@ -137,13 +144,20 @@ type KirimPengingatRequest struct {
 	Kanal string `json:"kanal" validate:"omitempty,oneof=mail wa both"`
 }
 
+type CreatePeriodeAlumniAssignment struct {
+	PegawaiID string           `json:"pegawaiId" validate:"required"`
+	Penilai   []AddPenilaiItem `json:"penilai,omitempty" validate:"omitempty,dive"`
+}
+
 type CreatePeriodeRequest struct {
-	ID          string `json:"id"`
-	Nama        string `json:"nama" validate:"required"`
-	PelatihanID string `json:"pelatihanId" validate:"required"`
-	StartDate   string `json:"startDate" validate:"required"`
-	EndDate     string `json:"endDate" validate:"required"`
-	Status      string `json:"status"`
+	ID                string                          `json:"id"`
+	Nama              string                          `json:"nama" validate:"required"`
+	PelatihanID       string                          `json:"pelatihanId" validate:"required"`
+	StartDate         string                          `json:"startDate" validate:"required"`
+	EndDate           string                          `json:"endDate" validate:"required"`
+	Status            string                          `json:"status"`
+	AlumniPegawaiIDs  []string                        `json:"alumniPegawaiIds,omitempty"`
+	AlumniAssignments []CreatePeriodeAlumniAssignment `json:"alumniAssignments,omitempty" validate:"omitempty,dive"`
 }
 
 type ScheduleRule struct {
@@ -173,10 +187,26 @@ type UpdateScheduleRuleRequest struct {
 	Channel             string   `json:"channel"`
 }
 
+type AddAlumniToPeriodeRequest struct {
+	PegawaiIDs []string `json:"pegawaiIds" validate:"required,min=1"`
+}
+
+type AddPenilaiItem struct {
+	PegawaiID uuid.UUID `json:"pegawaiId" validate:"required"`
+	Kategori  string    `json:"kategori" validate:"required,oneof=D A R B"`
+	Kanal     string    `json:"kanal" validate:"omitempty,oneof=mail wa both"`
+}
+
+type AddPenilaiBatchRequest struct {
+	Items []AddPenilaiItem `json:"items" validate:"required,min=1,dive"`
+}
+
 type PeriodeRepository interface {
 	ListPeriode(ctx context.Context) ([]PeriodeItemResponse, error)
 	GetPeriode(ctx context.Context, id string) (*PeriodeItemResponse, error)
 	CreatePeriode(ctx context.Context, req *CreatePeriodeRequest) (*PeriodeItemResponse, error)
+	AddAlumniToPeriode(ctx context.Context, periodeID string, pegawaiIDs []string) ([]AlumniItemResponse, error)
+	AddPenilaiBatch(ctx context.Context, alumniID string, items []AddPenilaiItem) ([]PenilaiDetailItemResponse, error)
 	ListAlumniByPeriode(ctx context.Context, periodeID string) ([]AlumniItemResponse, error)
 	GetAlumniDetail(ctx context.Context, alumniID string) (*AlumniItemResponse, []PenilaiDetailItemResponse, error)
 	GantiPenilai(ctx context.Context, penugasanID string, newPegawaiID uuid.UUID, kanal string) error
@@ -191,6 +221,8 @@ type PeriodeUsecase interface {
 	GetPeriodeList(ctx context.Context) ([]PeriodeItemResponse, error)
 	GetPeriode(ctx context.Context, id string) (*PeriodeItemResponse, error)
 	CreatePeriode(ctx context.Context, req *CreatePeriodeRequest) (*PeriodeItemResponse, error)
+	AddAlumniToPeriode(ctx context.Context, periodeID string, req *AddAlumniToPeriodeRequest) ([]AlumniItemResponse, error)
+	AddPenilaiBatch(ctx context.Context, alumniID string, req *AddPenilaiBatchRequest) ([]PenilaiDetailItemResponse, error)
 	GetAlumniList(ctx context.Context, periodeID string) ([]AlumniItemResponse, error)
 	GetAlumniDetail(ctx context.Context, alumniID string) (*AlumniItemResponse, []PenilaiDetailItemResponse, error)
 	GantiPenilai(ctx context.Context, penugasanID string, req *GantiPenilaiRequest) error

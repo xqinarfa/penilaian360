@@ -15,6 +15,8 @@ import {
   AlertCircle,
   ArrowUpDown,
   Loader2,
+  RefreshCw,
+  KeyRound,
 } from "lucide-react";
 import type { PegawaiItem } from "@/types";
 
@@ -22,16 +24,24 @@ interface PegawaiTableProps {
   data: PegawaiItem[];
   selectedEmployee: PegawaiItem | null;
   isLoading?: boolean;
+  syncingPegawaiId?: string | null;
+  resettingPegawaiId?: string | null;
   onSelectEmployee: (emp: PegawaiItem) => void;
   onDeleteEmployees?: (ids: string[]) => void;
+  onSyncPegawai?: (emp: PegawaiItem) => void;
+  onResetPassword?: (emp: PegawaiItem) => void;
 }
 
 export default function PegawaiTable({
   data,
   selectedEmployee,
   isLoading = false,
+  syncingPegawaiId = null,
+  resettingPegawaiId = null,
   onSelectEmployee,
   onDeleteEmployees,
+  onSyncPegawai,
+  onResetPassword,
 }: PegawaiTableProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [unitFilter, setUnitFilter] = useState("Semua unit kerja");
@@ -254,12 +264,17 @@ export default function PegawaiTable({
                     <ArrowUpDown size={12} aria-hidden="true" />
                   </div>
                 </th>
+                {(onSyncPegawai || onResetPassword) && (
+                  <th scope="col" style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                    <span>AKSI</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-muted">
+                  <td colSpan={onSyncPegawai || onResetPassword ? 6 : 5} className="py-12 text-center text-muted">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <Loader2 size={24} className="animate-spin text-primary-600" />
                       <span className="text-sm">Memuat data pegawai dari server...</span>
@@ -268,7 +283,7 @@ export default function PegawaiTable({
                 </tr>
               ) : filteredData.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-muted">
+                  <td colSpan={onSyncPegawai || onResetPassword ? 6 : 5} className="py-12 text-center text-muted">
                     <div className="flex flex-col items-center justify-center gap-1">
                       <AlertCircle size={24} className="text-muted mb-1" />
                       <span className="text-sm font-medium">Tidak ada pegawai ditemukan</span>
@@ -389,6 +404,74 @@ export default function PegawaiTable({
                           </span>
                         )}
                       </td>
+
+                      {(onSyncPegawai || onResetPassword) && (
+                        <td
+                          onClick={(e) => e.stopPropagation()}
+                          style={{ textAlign: "right", whiteSpace: "nowrap" }}
+                        >
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                            {onSyncPegawai && (
+                              <button
+                                type="button"
+                                disabled={syncingPegawaiId === emp.id || !emp.nip}
+                                onClick={() => onSyncPegawai(emp)}
+                                title={`Sinkronkan data ${emp.nama} dengan SI-K`}
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 4,
+                                  padding: "4px 8px",
+                                  fontSize: "11.5px",
+                                  fontWeight: 600,
+                                  borderRadius: 7,
+                                  border: "1px solid #bfdbfe",
+                                  background: "#eff6ff",
+                                  color: "#1d4ed8",
+                                  cursor: syncingPegawaiId === emp.id || !emp.nip ? "not-allowed" : "pointer",
+                                  opacity: syncingPegawaiId === emp.id || !emp.nip ? 0.6 : 1,
+                                }}
+                              >
+                                <RefreshCw
+                                  size={12}
+                                  className={syncingPegawaiId === emp.id ? "animate-spin" : ""}
+                                />
+                                <span>Sync</span>
+                              </button>
+                            )}
+
+                            {onResetPassword && (
+                              <button
+                                type="button"
+                                disabled={resettingPegawaiId === emp.id || !emp.nip}
+                                onClick={() => onResetPassword(emp)}
+                                title={`Reset kata sandi ${emp.nama} ke NIP (${emp.nip})`}
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 4,
+                                  padding: "4px 8px",
+                                  fontSize: "11.5px",
+                                  fontWeight: 600,
+                                  borderRadius: 7,
+                                  border: "1px solid #fde68a",
+                                  background: "#fffbeb",
+                                  color: "#b45309",
+                                  cursor: resettingPegawaiId === emp.id || !emp.nip ? "not-allowed" : "pointer",
+                                  opacity: resettingPegawaiId === emp.id || !emp.nip ? 0.6 : 1,
+                                }}
+                              >
+                                {resettingPegawaiId === emp.id ? (
+                                  <Loader2 size={12} className="animate-spin" />
+                                ) : (
+                                  <KeyRound size={12} />
+                                )}
+                                <span>Reset PW</span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })

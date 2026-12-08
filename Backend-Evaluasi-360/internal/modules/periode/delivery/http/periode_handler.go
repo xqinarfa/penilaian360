@@ -107,6 +107,28 @@ func (h *PeriodeHandler) ListAlumni(c *gin.Context) {
 	response.JSON(c, http.StatusOK, "Alumni list retrieved successfully", list)
 }
 
+// AddAlumniToPeriode handles POST /api/v1/periode/:id/alumni
+func (h *PeriodeHandler) AddAlumniToPeriode(c *gin.Context) {
+	periodeID := c.Param("id")
+	var req domain.AddAlumniToPeriodeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Invalid request body", err.Error())
+		return
+	}
+	if errorsList := h.validator.ValidateStruct(&req); len(errorsList) > 0 {
+		response.Error(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", "Validation failed", errorsList)
+		return
+	}
+
+	list, err := h.usecase.AddAlumniToPeriode(c.Request.Context(), periodeID, &req)
+	if err != nil {
+		response.HandleDomainError(c, err)
+		return
+	}
+
+	response.JSON(c, http.StatusCreated, "Peserta alumni berhasil ditambahkan ke periode", list)
+}
+
 // GetAlumniDetail handles GET /api/v1/alumni/:id
 func (h *PeriodeHandler) GetAlumniDetail(c *gin.Context) {
 	id := c.Param("id")
@@ -120,6 +142,28 @@ func (h *PeriodeHandler) GetAlumniDetail(c *gin.Context) {
 		"alumni":      alumni,
 		"penilaiList": penilaiList,
 	})
+}
+
+// AddPenilaiBatch handles POST /api/v1/alumni/:id/penilai
+func (h *PeriodeHandler) AddPenilaiBatch(c *gin.Context) {
+	alumniID := c.Param("id")
+	var req domain.AddPenilaiBatchRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, "INVALID_REQUEST", "Invalid request body", err.Error())
+		return
+	}
+	if errorsList := h.validator.ValidateStruct(&req); len(errorsList) > 0 {
+		response.Error(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", "Validation failed", errorsList)
+		return
+	}
+
+	list, err := h.usecase.AddPenilaiBatch(c.Request.Context(), alumniID, &req)
+	if err != nil {
+		response.HandleDomainError(c, err)
+		return
+	}
+
+	response.JSON(c, http.StatusCreated, "Penilai berhasil ditambahkan", list)
 }
 
 // GantiPenilai handles POST /api/v1/penugasan/:id/ganti-penilai
