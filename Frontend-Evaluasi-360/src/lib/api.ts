@@ -37,7 +37,8 @@ interface PegawaiListResponse {
 
 function getAuthHeader(): Record<string, string> {
   if (typeof window === "undefined") return {};
-  const token = localStorage.getItem("access_token");
+  const token =
+    localStorage.getItem("access_token") || localStorage.getItem("token");
   if (token) {
     return { Authorization: `Bearer ${token}` };
   }

@@ -37,7 +37,9 @@ type PegawaiItemResponse struct {
 	Nama          string       `json:"nama"`
 	NIP           string       `json:"nip"`
 	Jabatan       string       `json:"jabatan"`
+	SatuanKerja   string       `json:"satuanKerja"`
 	UnitKerja     string       `json:"unitKerja"`
+	SubUnitKerja  string       `json:"subUnitKerja"`
 	Role          string       `json:"role"`
 	StatusPegawai string       `json:"statusPegawai"`
 	StatusLabels  []string     `json:"statusLabels"`
@@ -57,7 +59,9 @@ type CreatePegawaiRequest struct {
 	NIP           string   `json:"nip" validate:"required"`
 	Nama          string   `json:"nama" validate:"required"`
 	Jabatan       string   `json:"jabatan" validate:"required"`
+	SatuanKerja   string   `json:"satuanKerja"`
 	UnitKerja     string   `json:"unitKerja" validate:"required"`
+	SubUnitKerja  string   `json:"subUnitKerja"`
 	Email         string   `json:"email" validate:"required,email"`
 	Phone         string   `json:"phone"`
 	Role          string   `json:"role"`
@@ -70,7 +74,9 @@ type UpdatePegawaiRequest struct {
 	Nama          string    `json:"nama,omitempty"`
 	NIP           string    `json:"nip,omitempty"`
 	Jabatan       string    `json:"jabatan,omitempty"`
+	SatuanKerja   string    `json:"satuanKerja,omitempty"`
 	UnitKerja     string    `json:"unitKerja,omitempty"`
+	SubUnitKerja  string    `json:"subUnitKerja,omitempty"`
 	Email         string    `json:"email,omitempty"`
 	Phone         string    `json:"phone,omitempty"`
 	Role          string    `json:"role,omitempty"`

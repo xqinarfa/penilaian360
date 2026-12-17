@@ -78,7 +78,9 @@ export interface PegawaiItem {
   nama: string;
   nip: string;
   jabatan: string;
+  satuanKerja?: string;
   unitKerja: string;
+  subUnitKerja?: string;
   role?: UserRole;
   statusPegawai?: string;
   statusLabels?: UserStatusLabel[];

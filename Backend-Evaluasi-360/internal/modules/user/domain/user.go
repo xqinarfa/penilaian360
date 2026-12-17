@@ -26,8 +26,10 @@ type User struct {
 	Role          UserRole   `json:"role" gorm:"type:varchar(50);not null;default:'pegawai'"`
 	StatusPegawai string     `json:"status_pegawai" gorm:"column:status_pegawai;type:varchar(100);not null;default:''"`
 	Jabatan       string     `json:"jabatan" gorm:"type:varchar(255)"`
-	UnitKerja    string     `json:"unit_kerja" gorm:"type:varchar(255)"`
-	Phone        string     `json:"phone" gorm:"type:varchar(50)"`
+	SatuanKerja   string     `json:"satuan_kerja" gorm:"column:satuan_kerja;type:varchar(255);default:''"`
+	UnitKerja     string     `json:"unit_kerja" gorm:"type:varchar(255)"`
+	SubUnitKerja  string     `json:"sub_unit_kerja" gorm:"column:sub_unit_kerja;type:varchar(255);default:''"`
+	Phone         string     `json:"phone" gorm:"type:varchar(50)"`
 	AvatarURL    string     `json:"avatar_url" gorm:"type:varchar(512)"`
 	Provider     string     `json:"provider" gorm:"-"`
 	IsActive     bool       `json:"is_active" gorm:"type:boolean;default:true"`
@@ -44,8 +46,10 @@ type UserResponse struct {
 	Role          UserRole  `json:"role"`
 	StatusPegawai string    `json:"status_pegawai"`
 	Jabatan       string    `json:"jabatan"`
-	UnitKerja string    `json:"unit_kerja"`
-	Phone     string    `json:"phone"`
+	SatuanKerja   string    `json:"satuan_kerja"`
+	UnitKerja     string    `json:"unit_kerja"`
+	SubUnitKerja  string    `json:"sub_unit_kerja"`
+	Phone         string    `json:"phone"`
 	AvatarURL string    `json:"avatar_url"`
 	Provider  string    `json:"provider,omitempty"`
 	IsActive  bool      `json:"is_active"`
@@ -61,8 +65,10 @@ func (u *User) ToResponse() *UserResponse {
 		Role:          u.Role,
 		StatusPegawai: u.StatusPegawai,
 		Jabatan:       u.Jabatan,
-		UnitKerja: u.UnitKerja,
-		Phone:     u.Phone,
+		SatuanKerja:   u.SatuanKerja,
+		UnitKerja:     u.UnitKerja,
+		SubUnitKerja:  u.SubUnitKerja,
+		Phone:         u.Phone,
 		AvatarURL: u.AvatarURL,
 		Provider:  u.Provider,
 		IsActive:  u.IsActive,

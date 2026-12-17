@@ -259,9 +259,17 @@ func (r *GormSIKRepository) UpsertPegawaiFromSIK(ctx context.Context, rec *domai
 			updates["jabatan"] = rec.Jabatan
 			changed = true
 		}
+		if rec.SatuanKerja != "" && existing.SatuanKerja != rec.SatuanKerja {
+			updates["satuan_kerja"] = rec.SatuanKerja
+			changed = true
+		}
 		if rec.UnitKerja != "" && existing.UnitKerja != rec.UnitKerja {
 			changedField, oldVal, newVal = "unit_kerja", existing.UnitKerja, rec.UnitKerja
 			updates["unit_kerja"] = rec.UnitKerja
+			changed = true
+		}
+		if rec.SubUnitKerja != "" && existing.SubUnitKerja != rec.SubUnitKerja {
+			updates["sub_unit_kerja"] = rec.SubUnitKerja
 			changed = true
 		}
 		if rec.Phone != "" && existing.Phone != rec.Phone {
@@ -305,7 +313,9 @@ func (r *GormSIKRepository) UpsertPegawaiFromSIK(ctx context.Context, rec *domai
 		FullName:     rec.Nama,
 		Role:         userdomain.RolePegawai,
 		Jabatan:      rec.Jabatan,
+		SatuanKerja:  rec.SatuanKerja,
 		UnitKerja:    rec.UnitKerja,
+		SubUnitKerja: rec.SubUnitKerja,
 		Phone:        rec.Phone,
 		AvatarURL:    rec.AvatarURL,
 		IsActive:     true,

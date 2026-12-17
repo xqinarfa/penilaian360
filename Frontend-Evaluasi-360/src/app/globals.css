@@ -4481,14 +4481,15 @@
   border-radius: 14px;
   padding: 10px 14px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   box-shadow: 0 1px 3px rgba(11, 46, 89, 0.04);
 }
 
 .dash-filter-search-box {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 200px;
+  min-width: 180px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
@@ -4522,22 +4523,51 @@
 .dash-filter-select-wrapper {
   position: relative;
   height: 42px;
+  flex: 1 1 170px;
+  min-width: 160px;
+  max-width: 260px;
 }
 
 .dash-filter-select {
+  width: 100%;
   height: 100%;
   appearance: none;
   -webkit-appearance: none;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
-  padding: 0 34px 0 14px;
+  padding: 0 34px 0 12px;
   font-size: 13px;
   font-weight: 500;
   color: #334155;
   cursor: pointer;
   outline: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
   transition: all 0.2s ease;
+}
+
+.dash-filter-reset-btn {
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.dash-filter-reset-btn:hover {
+  background-color: #fee2e2;
+  border-color: #fecaca;
+  color: #b91c1c;
 }
 
 .dash-filter-select:hover {

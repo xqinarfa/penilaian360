@@ -21,6 +21,8 @@ type GormPegawaiRepository struct {
 
 func NewGormPegawaiRepository(db *gorm.DB) *GormPegawaiRepository {
 	_ = db.Exec("ALTER TABLE users ADD COLUMN IF NOT EXISTS status_pegawai VARCHAR(100) NOT NULL DEFAULT ''").Error
+	_ = db.Exec("ALTER TABLE users ADD COLUMN IF NOT EXISTS satuan_kerja VARCHAR(255) NOT NULL DEFAULT ''").Error
+	_ = db.Exec("ALTER TABLE users ADD COLUMN IF NOT EXISTS sub_unit_kerja VARCHAR(255) NOT NULL DEFAULT ''").Error
 	_ = db.Exec("ALTER TABLE users ALTER COLUMN status_pegawai TYPE VARCHAR(100)").Error
 	_ = db.Exec("ALTER TABLE users ALTER COLUMN status_pegawai SET DEFAULT ''").Error
 	_ = db.Exec("UPDATE users SET status_pegawai = '' WHERE status_pegawai = 'Pegawai'").Error
@@ -152,7 +154,9 @@ func (r *GormPegawaiRepository) FindByID(ctx context.Context, id uuid.UUID) (*do
 		Nama:          u.FullName,
 		NIP:           u.NIP,
 		Jabatan:       u.Jabatan,
+		SatuanKerja:   u.SatuanKerja,
 		UnitKerja:     u.UnitKerja,
+		SubUnitKerja:  u.SubUnitKerja,
 		Role:          string(u.Role),
 		StatusPegawai: statusPegawai,
 		StatusLabels:  statusLabels,
@@ -297,7 +301,9 @@ func (r *GormPegawaiRepository) Create(ctx context.Context, req *domain.CreatePe
 		Email:         req.Email,
 		FullName:      req.Nama,
 		Jabatan:       req.Jabatan,
+		SatuanKerja:   req.SatuanKerja,
 		UnitKerja:     req.UnitKerja,
+		SubUnitKerja:  req.SubUnitKerja,
 		Phone:         req.Phone,
 		Role:          role,
 		StatusPegawai: statusPegawai,
@@ -330,8 +336,14 @@ func (r *GormPegawaiRepository) Update(ctx context.Context, id uuid.UUID, req *d
 	if req.Jabatan != "" {
 		updates["jabatan"] = req.Jabatan
 	}
+	if req.SatuanKerja != "" {
+		updates["satuan_kerja"] = req.SatuanKerja
+	}
 	if req.UnitKerja != "" {
 		updates["unit_kerja"] = req.UnitKerja
+	}
+	if req.SubUnitKerja != "" {
+		updates["sub_unit_kerja"] = req.SubUnitKerja
 	}
 	if req.Email != "" {
 		updates["email"] = req.Email

@@ -27,17 +27,26 @@ import { useAuth } from "@/contexts/AuthContext";
 import type { PegawaiItem } from "@/types";
 import {
   fetchPegawaiList,
+  fetchSIKSatuanKerja,
+  fetchSIKUnitKerja,
+  fetchSIKSubUnitKerja,
   updatePegawaiRelasi,
   updatePegawai,
   deletePegawaiBatch,
   syncSIKPegawaiIndividual,
   resetPegawaiPasswordToNIP,
+  type RefSatuanKerjaItem,
+  type RefUnitKerjaItem,
+  type RefSubUnitKerjaItem,
 } from "@/lib/api";
 
 export default function DataPegawaiPage() {
   const { user } = useAuth();
-  const isSuperAdmin = user?.role === "super_admin";
+  const isSuperAdmin = (user?.role || "").toLowerCase() === "super_admin";
   const [pegawaiList, setPegawaiList] = useState<PegawaiItem[]>([]);
+  const [satuanKerjaList, setSatuanKerjaList] = useState<RefSatuanKerjaItem[]>([]);
+  const [unitKerjaList, setUnitKerjaList] = useState<RefUnitKerjaItem[]>([]);
+  const [subUnitKerjaList, setSubUnitKerjaList] = useState<RefSubUnitKerjaItem[]>([]);
   const [selectedEmployee, setSelectedEmployee] = useState<PegawaiItem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -54,6 +63,8 @@ export default function DataPegawaiPage() {
   const [lastSyncTime, setLastSyncTime] = useState<string>("memuat...");
   const [syncingPegawaiId, setSyncingPegawaiId] = useState<string | null>(null);
   const [resettingPegawaiId, setResettingPegawaiId] = useState<string | null>(null);
+  const [updatingRolePegawaiId, setUpdatingRolePegawaiId] = useState<string | null>(null);
+  const [isBulkUpdatingRole, setIsBulkUpdatingRole] = useState(false);
 
   // Form state for Edit Pegawai
   const [editPegawaiForm, setEditPegawaiForm] = useState({
@@ -75,8 +86,16 @@ export default function DataPegawaiPage() {
     try {
       if (!isRefresh) setIsLoading(true);
       setError(null);
-      const res = await fetchPegawaiList();
+      const [res, satkers, units, subUnits] = await Promise.all([
+        fetchPegawaiList({ limit: 500 }),
+        fetchSIKSatuanKerja().catch(() => []),
+        fetchSIKUnitKerja().catch(() => []),
+        fetchSIKSubUnitKerja().catch(() => []),
+      ]);
       setPegawaiList(res.items);
+      setSatuanKerjaList(satkers);
+      setUnitKerjaList(units);
+      setSubUnitKerjaList(subUnits);
 
       const now = new Date();
       setLastSyncTime(
@@ -213,6 +232,87 @@ export default function DataPegawaiPage() {
       });
     } finally {
       setResettingPegawaiId(null);
+    }
+  };
+
+  // Handle single employee role change (Super Admin only)
+  const handleChangeRole = async (
+    emp: PegawaiItem,
+    newRole: "pegawai" | "admin" | "super_admin"
+  ) => {
+    if (!isSuperAdmin || emp.role === newRole) return;
+    const roleLabel =
+      newRole === "super_admin"
+        ? "Super Admin"
+        : newRole === "admin"
+        ? "Admin"
+        : "Pegawai";
+
+    setUpdatingRolePegawaiId(emp.id);
+    try {
+      const updated = await updatePegawai(emp.id, { role: newRole });
+      setPegawaiList((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      );
+      if (selectedEmployee?.id === updated.id) {
+        setSelectedEmployee(updated);
+      }
+      setNotification({
+        type: "success",
+        message: `Role ${updated.nama} berhasil diubah menjadi ${roleLabel}.`,
+      });
+    } catch (err: unknown) {
+      setNotification({
+        type: "error",
+        message:
+          err instanceof Error
+            ? err.message
+            : `Gagal mengubah role ${emp.nama} menjadi ${roleLabel}.`,
+      });
+    } finally {
+      setUpdatingRolePegawaiId(null);
+    }
+  };
+
+  // Handle bulk role change (Super Admin only)
+  const handleBulkChangeRole = async (
+    ids: string[],
+    newRole: "pegawai" | "admin" | "super_admin"
+  ) => {
+    if (!isSuperAdmin || ids.length === 0) return;
+    const roleLabel =
+      newRole === "super_admin"
+        ? "Super Admin"
+        : newRole === "admin"
+        ? "Admin"
+        : "Pegawai";
+
+    setIsBulkUpdatingRole(true);
+    try {
+      const results = await Promise.all(
+        ids.map((id) => updatePegawai(id, { role: newRole }))
+      );
+      const updatedMap = new Map(results.map((r) => [r.id, r]));
+      setPegawaiList((prev) =>
+        prev.map((item) => updatedMap.get(item.id) || item)
+      );
+      if (selectedEmployee && updatedMap.has(selectedEmployee.id)) {
+        setSelectedEmployee(updatedMap.get(selectedEmployee.id) || selectedEmployee);
+      }
+      setNotification({
+        type: "success",
+        message: `${results.length} pegawai berhasil ditetapkan sebagai ${roleLabel}.`,
+      });
+    } catch (err: unknown) {
+      setNotification({
+        type: "error",
+        message:
+          err instanceof Error
+            ? err.message
+            : `Gagal mengubah role pegawai terpilih menjadi ${roleLabel}.`,
+      });
+    } finally {
+      setIsBulkUpdatingRole(false);
     }
   };
 
@@ -491,14 +591,22 @@ export default function DataPegawaiPage() {
             <div className="dash-split-table-side">
               <PegawaiTable
                 data={pegawaiList}
+                satuanKerjaList={satuanKerjaList}
+                unitKerjaList={unitKerjaList}
+                subUnitKerjaList={subUnitKerjaList}
                 isLoading={isLoading}
+                isSuperAdmin={isSuperAdmin}
                 selectedEmployee={selectedEmployee}
                 syncingPegawaiId={syncingPegawaiId}
                 resettingPegawaiId={resettingPegawaiId}
+                updatingRolePegawaiId={updatingRolePegawaiId}
+                isBulkUpdatingRole={isBulkUpdatingRole}
                 onSelectEmployee={(emp) => setSelectedEmployee(emp)}
                 onDeleteEmployees={handleDeleteEmployees}
                 onSyncPegawai={handleSyncSinglePegawai}
                 onResetPassword={handleResetPasswordToNIP}
+                onChangeRole={handleChangeRole}
+                onBulkChangeRole={handleBulkChangeRole}
               />
             </div>
 
